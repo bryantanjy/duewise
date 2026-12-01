@@ -64,7 +64,10 @@
     "preandroid": "expo prebuild --platform android --no-install",
     "android": "expo run:android",
     "ios": "expo run:ios",
-    "verify:v1": "node scripts/verify-v1.mjs",
+    "test": "node --experimental-strip-types --test tests/*.test.mjs",
+    "typecheck": "tsc --noEmit",
+    "verify": "node scripts/verify.mjs",
+    "verify:v1": "npm run verify",
     "web": "expo start --web",
     "lint": "expo lint"
   },

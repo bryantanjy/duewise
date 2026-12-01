@@ -24,7 +24,7 @@
 
 ## Verification
 
-Run `npm run verify:v1` and `npm run lint`. Pure merge tests cover edits, deletes, conflicts and retry identities; real SQLite tests cover attachment/history preservation, rollback, durable checkpoints and notification cancellation. Coordinator tests cover stale revisions, retry exhaustion, account binding and protocol rejection.
+Run `npm run verify`. Pure merge tests cover edits, deletes, conflicts and retry identities; real SQLite tests cover attachment/history preservation, rollback, durable checkpoints and notification cancellation. Coordinator tests cover stale revisions, retry exhaustion, account binding and protocol rejection.
 
 Before enabling for real users, run `supabase/tests/cloud_sync.sql` against a disposable project with psql (use `-v ON_ERROR_STOP=1`). It exercises two users, CAS and anonymous/cross-user denial inside a rolled-back transaction. This requires a live Postgres project; it cannot be verified with SQLite tests.
 

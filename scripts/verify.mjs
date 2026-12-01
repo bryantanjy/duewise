@@ -3,11 +3,12 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 export const verificationSteps = [
-  'node --experimental-strip-types --test tests/*.test.mjs',
-  'npx.cmd tsc --noEmit',
-  'npx.cmd expo config --type public',
-  'npx.cmd expo export --platform android',
-  'npx.cmd expo export --platform ios --output-dir .expo/verify-ios',
+  'npm test',
+  'npm run typecheck',
+  'npm run lint',
+  'expo config --type public',
+  'expo export --platform android --output-dir .expo/verify-android',
+  'expo export --platform ios --output-dir .expo/verify-ios',
   'git diff --check',
 ];
 

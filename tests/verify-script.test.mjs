@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-const { runSteps, verificationSteps } = await import('../scripts/verify-v1.mjs');
+const { runSteps, verificationSteps } = await import('../scripts/verify.mjs');
 
 test('verification exports both native targets', () => {
   assert.ok(verificationSteps.some((step) => step.includes('--platform android')));

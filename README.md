@@ -8,7 +8,9 @@ Keep expiry dates, renewals, and important moments in one place.
 
 Duewise is a local-first reminder app built with Expo and React Native. Track what is coming up, choose when to be reminded, and manage reminders without creating an account or running a backend.
 
-**Version:** 1.1.0 ? **Primary testing target:** Android
+**Version:** 1.9.3 ? **Primary testing target:** Android
+
+<img src="docs/images/home-preview.png" alt="Duewise home screen preview with a passport renewal due in 12 days and one overdue reminder" width="300" />
 
 ## Features
 
@@ -115,27 +117,13 @@ See [Expo's APK build guide](https://docs.expo.dev/build-reference/apk/) for bui
 
 ## Verification
 
-Run the automated tests and source checks:
+Run the same checks as CI with Node.js 24 and the dependencies installed:
 
 ```sh
-node --experimental-strip-types --test tests/*.test.mjs
-npx tsc --noEmit
-npm run lint
+npm run verify
 ```
 
-Verify that both native JavaScript bundles export:
-
-```sh
-npx expo export --platform android --platform ios --output-dir .expo/verify-native
-```
-
-The existing Windows-oriented verification script is also available:
-
-```sh
-npm run verify:v1
-```
-
-Despite its historical name, it runs the current tests, TypeScript, public Expo configuration, Android/iOS exports, and whitespace checks. Run lint separately. On PowerShell installations that block npm/npx scripts, use `npm.cmd` and `npx.cmd` instead.
+This runs the tests, TypeScript, lint, public Expo configuration check, Android and iOS bundle exports, and a Git whitespace check. For individual checks, use `npm test`, `npm run typecheck`, or `npm run lint`.
 
 Tests cover reminder scheduling and mutation failures, notification routing, recurrence, search/filter behavior, backup validation and restore, Android release policy, and database upgrades. Migration tests exercise the installed Drizzle Expo driver against real SQLite databases, including legacy upgrades and rollback on invalid references.
 
@@ -143,6 +131,7 @@ Automated checks and bundle exports do not replace testing an installed app. Bef
 
 ## Data and privacy
 
+- With optional cloud sync, you sign in by email and explicitly enable syncing. Duewise then sends reminders, their categories, notes, costs, history, and attachments to the configured Supabase project over HTTPS. The project can read the synced data. Pausing sync retains both copies. [Cloud sync setup and privacy details](docs/cloud-sync-setup.md)
 - Reminders are stored in a local SQLite database. The app does not require an account or its own server.
 - The database is not application-encrypted. Exported JSON backups are also **not encrypted**; keep them somewhere private.
 - Android configuration disables automatic cloud backup and excludes app data from device-to-device transfer. **Save a manual backup before uninstalling or changing phones.** This Android policy does not describe iOS system-backup behavior or erase previously saved copies.
