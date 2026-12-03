@@ -1,3 +1,4 @@
+import { useDialog } from '@/components/ui/Dialog';
 import { count, desc, eq } from 'drizzle-orm';
 import { useLiveQuery } from 'drizzle-orm/expo-sqlite';
 import { router } from 'expo-router';
@@ -6,7 +7,7 @@ import ChevronLeft from 'lucide-react-native/icons/chevron-left';
 import ExternalLink from 'lucide-react-native/icons/external-link';
 import Trash from 'lucide-react-native/icons/trash';
 import { useMemo, useState } from 'react';
-import { ActivityIndicator, Alert, FlatList, Pressable, Text, View } from 'react-native';
+import { ActivityIndicator, FlatList, Pressable, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import Card from '@/components/ui/Card';
@@ -47,6 +48,7 @@ const archivedItemsQuery = db
 
 export default function ArchivedItemsScreen() {
   const colors = useTheme();
+  const showDialog = useDialog();
   const { data, error, updatedAt } = useLiveQuery(archivedItemsQuery);
   const models = useMemo(() => data.map(buildArchivedItemModel), [data]);
   const [activeItemId, setActiveItemId] = useState<number>();
@@ -77,7 +79,7 @@ export default function ArchivedItemsScreen() {
   }
 
   function confirmDelete(itemId: number, itemName: string) {
-    Alert.alert(
+    showDialog(
       'Delete this item permanently?',
       `“${itemName}” and its renewal history will be removed.`,
       [

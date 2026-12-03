@@ -1,5 +1,6 @@
 import '../global.css';
 
+import { DialogProvider, useDialog } from '@/components/ui/Dialog';
 import { useDatabaseMigrations } from '@/hooks/use-database-migrations';
 import { isRunningInExpoGo } from 'expo';
 import type { NotificationResponse } from 'expo-notifications';
@@ -7,7 +8,7 @@ import { DarkTheme, DefaultTheme, router, Stack, ThemeProvider } from 'expo-rout
 import { StatusBar } from 'expo-status-bar';
 import * as SystemUI from 'expo-system-ui';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Platform, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Platform, StyleSheet, Text, View } from 'react-native';
 
 import { COMPLETE_ACTION, SNOOZE_TOMORROW_ACTION, reminderActionData } from '@/utils/notification-actions';
 
@@ -21,11 +22,12 @@ import CloudSync from '@/components/CloudSync';
 import HomeWidgetSync from '@/components/HomeWidgetSync';
 
 export default function RootLayout() {
-  return <AppearanceProvider><RootLayoutContent /></AppearanceProvider>;
+  return <AppearanceProvider><DialogProvider><RootLayoutContent /></DialogProvider></AppearanceProvider>;
 }
 
 function RootLayoutContent() {
   const colors = useTheme();
+  const showDialog = useDialog();
   const { resolvedTheme } = useAppearance();
   const reducedMotion = useReducedMotion();
   const navigationTheme = useMemo(() => {
@@ -67,7 +69,7 @@ function RootLayoutContent() {
       await Notifications.dismissNotificationAsync(input.requestIdentifier);
       Notifications.clearLastNotificationResponse();
     }, (error) => {
-      Alert.alert('Reminder action failed', error instanceof Error ? error.message : 'Please try again from the item.');
+      showDialog('Reminder action failed', error instanceof Error ? error.message : 'Please try again from the item.');
     }),
   );
 

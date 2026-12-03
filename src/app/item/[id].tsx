@@ -1,9 +1,10 @@
+import { useDialog } from '@/components/ui/Dialog';
 import { and, desc, eq } from 'drizzle-orm';
 import { useLiveQuery } from 'drizzle-orm/expo-sqlite';
 import { router, useLocalSearchParams } from 'expo-router';
 import ChevronLeft from 'lucide-react-native/icons/chevron-left';
 import { useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Platform, Share, Pressable, ScrollView, Text, View } from 'react-native';
+import { ActivityIndicator, Platform, Share, Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import ItemDetailsContent, { type DetailAction } from '@/components/items/ItemDetailsContent';
 import SnoozeSheet from '@/components/items/SnoozeSheet';
@@ -23,6 +24,7 @@ import { archiveItem, completeItem, deleteItem, renewItem, restoreItem, reschedu
 
 export default function ItemDetailsScreen() {
   const colors = useTheme();
+  const showDialog = useDialog();
   const { created, id, renewed, restored, scheduled, skipped, updated } = useLocalSearchParams<{
     created?: string;
     id: string;
@@ -136,7 +138,7 @@ export default function ItemDetailsScreen() {
         setCheckVersion(value => value + 1);
       });
     } else {
-      Alert.alert('Mark this reminder done?', 'It will move to the archive and its remaining alerts will be cancelled.', [
+      showDialog('Mark this reminder done?', 'It will move to the archive and its remaining alerts will be cancelled.', [
         { text: 'Cancel', style: 'cancel' }, { text: 'Mark done', onPress: () => { void runAction('complete', async () => {
           await completeItem(item.id, item.targetDate);
           setFeedback('Completed. This reminder is now archived. You can restore it here if needed.');
@@ -146,14 +148,14 @@ export default function ItemDetailsScreen() {
     }
   }
   function confirmArchive() {
-    Alert.alert('Archive this reminder?', 'Its scheduled alerts will be cancelled. You can restore it later.', [
+    showDialog('Archive this reminder?', 'Its scheduled alerts will be cancelled. You can restore it later.', [
       { text: 'Cancel', style: 'cancel' }, { text: 'Archive', onPress: () => { void runAction('archive', async () => {
         await archiveItem(item.id); router.replace('/archived');
       }); } },
     ]);
   }
   function confirmDelete() {
-    Alert.alert('Delete permanently?', 'This removes the reminder and its history, and cancels its alerts.', [
+    showDialog('Delete permanently?', 'This removes the reminder and its history, and cancels its alerts.', [
       { text: 'Cancel', style: 'cancel' }, { text: 'Delete', style: 'destructive', onPress: () => { void runAction('delete', async () => {
         await deleteItem(item.id); router.replace(item.archived ? '/archived' : '/items');
       }); } },

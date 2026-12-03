@@ -1,3 +1,4 @@
+import { useDialog } from '@/components/ui/Dialog';
 import { eq } from 'drizzle-orm';
 import { useLiveQuery } from 'drizzle-orm/expo-sqlite';
 import { DateTimePicker } from '@expo/ui/community/datetime-picker';
@@ -68,6 +69,7 @@ function initialTargetDate() {
 
 export default function NewItemScreen() {
   const colors = useTheme();
+  const showDialog = useDialog();
   const { resolvedTheme } = useAppearance();
   const insets = useSafeAreaInsets();
   const navigation = useNavigation();
@@ -158,7 +160,7 @@ export default function NewItemScreen() {
       if (window.confirm('Discard your unsaved changes?')) discard();
       return;
     }
-    Alert.alert('Discard changes?', 'Your unsaved changes will be lost.', [
+    showDialog('Discard changes?', 'Your unsaved changes will be lost.', [
       { text: 'Keep editing', style: 'cancel' },
       { text: 'Discard', style: 'destructive', onPress: discard },
     ]);

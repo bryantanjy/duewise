@@ -1,7 +1,8 @@
+import { useDialog } from '@/components/ui/Dialog';
 import { eq } from 'drizzle-orm';
 import { useLiveQuery } from 'drizzle-orm/expo-sqlite';
 import { useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Platform, Pressable, Text, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, Text, View } from 'react-native';
 import { db } from '@/db';
 import { attachments } from '@/db/schema';
 import { useTheme } from '@/hooks/use-theme';
@@ -9,6 +10,7 @@ import { MAX_ATTACHMENTS_PER_ITEM } from '@/utils/attachments';
 
 export default function AttachmentSection({ itemId }: { itemId: number }) {
   const colors = useTheme();
+  const showDialog = useDialog();
   const query = useMemo(() => db.select({ id: attachments.id, name: attachments.name, size: attachments.size })
     .from(attachments).where(eq(attachments.itemId, itemId)).orderBy(attachments.id), [itemId]);
   const { data, error, updatedAt } = useLiveQuery(query);
@@ -38,7 +40,7 @@ export default function AttachmentSection({ itemId }: { itemId: number }) {
             <Text style={{ color: colors.primary, fontSize: 13 }}>Open / share</Text>
           </Pressable>
           <Pressable accessibilityRole="button" accessibilityLabel={`Remove ${row.name}`} disabled={busy} accessibilityState={{ disabled: busy }} style={buttonStyle}
-            onPress={() => Alert.alert('Remove attachment?', `Remove “${row.name}” from this reminder? The original file is kept.`, [
+            onPress={() => showDialog('Remove attachment?', `Remove “${row.name}” from this reminder? The original file is kept.`, [
               { text: 'Cancel', style: 'cancel' }, { text: 'Remove', style: 'destructive', onPress: () => { void run(async () => {
                 const service = await import('@/services/attachments'); await service.removeAttachment(itemId, row.id); setMessage('Attachment removed.');
               }); } },
