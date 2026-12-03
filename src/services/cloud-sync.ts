@@ -1,5 +1,3 @@
-import { db } from '@/db';
-import { items } from '@/db/schema';
 import { withDataGate } from './data-gate';
 import { cloudClient, cloudProject } from './cloud-client';
 import { applyCloudRecords, cloudBaseline, cloudConflictId, cloudLocalRecords, readCloudSetting, validateCloudCapacity, writeCloudSetting } from './cloud-local';
@@ -18,7 +16,8 @@ async function sync() {
   const owner = session.user.id;
   if (readCloudSetting('owner') !== `${cloudProject}:${owner}`) throw new Error('Enable sync for this account first.');
   if (readCloudSetting('enabled') !== 'true') throw new Error('Cloud sync is paused.');
-  const result = await withDataGate(async () => {
+  const result = await reconcile();
+  async function reconcile() {
     const base = cloudBaseline();
     for (let attempt = 0; attempt < 3; attempt++) {
       const { data: metadata, error } = await api.from('duewise_cloud').select('revision, protocol').eq('user_id', owner).maybeSingle();
@@ -33,7 +32,7 @@ async function sync() {
       if (data && data.protocol !== 1) throw new Error('Update Duewise before syncing this cloud data.');
       const remote = cloudRecordsSchema.parse(data && String(data.revision) === readCloudSetting('revision') ? base : data?.records ?? {});
       let revision = data?.revision ?? 0;
-      const local = cloudLocalRecords(Object.keys(base).length ? {} : remote);
+      const local = await withDataGate(async () => cloudLocalRecords(Object.keys(base).length ? {} : remote), true);
       const merged = mergeCloudRecords(base, local, remote, cloudConflictId);
       validateCloudCapacity(merged.records);
       if (readCloudSetting('enabled') !== 'true') throw new Error('Cloud sync was paused.');
@@ -44,21 +43,32 @@ async function sync() {
         if (!Number.isSafeInteger(saved) || saved < 1) throw new Error('Invalid cloud revision. Try syncing again.');
         revision = saved;
       }
-      return { changed: applyCloudRecords(merged.records, revision), conflicts: merged.conflicts };
+      return withDataGate(async () => {
+        if (readCloudSetting('enabled') !== 'true') throw new Error('Cloud sync was paused.');
+        // Preserve edits made during upload and checkpoint only the cloud-acknowledged records.
+        const latest = cloudLocalRecords();
+        const rebased = mergeCloudRecords(local, latest, merged.records, cloudConflictId);
+        applyCloudRecords(rebased.records, revision, merged.records);
+        return { conflicts: merged.conflicts + rebased.conflicts };
+      }, true);
     }
     throw new Error('Another device is syncing. Try again in a moment.');
-  }, true);
+  }
   // Local commits and the sync checkpoint are atomic. Notifications use device-local IDs.
-  const { rescheduleItem } = await import('./items');
+  const { repairSyncedAlerts } = await import('./items');
   const { processNotificationCleanup } = await import('./notification-cleanup');
   let skippedAlerts = 0;
   try { await processNotificationCleanup(); } catch { skippedAlerts++; }
   const pending = JSON.parse(readCloudSetting('pendingAlerts') ?? '[]') as number[];
-  const activeIds = new Set(db.select({ id: items.id }).from(items).all().map(row => row.id));
   const failed: number[] = [];
   for (const id of pending) {
-    if (!activeIds.has(id)) continue;
-    try { const scheduled = await rescheduleItem(id); skippedAlerts += scheduled.skippedReminderCount; }
+    try {
+      const missing = await repairSyncedAlerts(id);
+      if (missing) {
+        skippedAlerts += missing;
+        failed.push(id);
+      }
+    }
     catch { skippedAlerts++; failed.push(id); }
   }
   writeCloudSetting('pendingAlerts', JSON.stringify(failed));

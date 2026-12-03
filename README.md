@@ -137,7 +137,7 @@ Automated checks and bundle exports do not replace testing an installed app. Bef
 - Android configuration disables automatic cloud backup and excludes app data from device-to-device transfer. **Save a manual backup before uninstalling or changing phones.** This Android policy does not describe iOS system-backup behavior or erase previously saved copies.
 - Manual backups include active and archived reminders, categories, notes, repeat rules, and history. Temporary snoozes stay on the current phone.
 - Restore validates the file, previews additions, keeps existing reminders, and skips matching items. Future alerts are recreated on the destination phone when permission allows; past alert times are skipped.
-- Backup files are limited to 10 MB. Backup and restore are supported in the native Android/iOS app.
+- Backup files are limited to 50 MiB. Restoring a backup must also keep existing and imported attachments within a combined 25 MiB. Backup and restore are supported in the native Android/iOS app.
 - Broad overlay and legacy external-storage permissions are blocked in Expo configuration. File access uses system pickers.
 
 ## Repository layout

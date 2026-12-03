@@ -13,14 +13,12 @@ globalThis.__syncApi={
 globalThis.__syncLocal={
  readCloudSetting:key=>settings.get(key), writeCloudSetting:(key,value)=>settings.set(key,value),
  cloudLocalRecords:()=>local, cloudBaseline:()=>base, cloudConflictId:()=>id,
- validateCloudCapacity:()=>{}, applyCloudRecords:records=>{applied=records;settings.set('baseline',JSON.stringify(records));return []},
+ validateCloudCapacity:()=>{}, applyCloudRecords:(records,revision,baseline)=>{applied=records;settings.set('baseline',JSON.stringify(baseline));return []},
 };
 registerHooks({resolve(specifier,context,nextResolve){
- if(specifier==='@/db')return {url:'data:text/javascript,export const db = {select:()=>({from:()=>({all:()=>[]})})}',shortCircuit:true};
- if(specifier==='@/db/schema')return {url:'data:text/javascript,export const items = {id:1}',shortCircuit:true};
  if(specifier==='./cloud-client')return {url:'data:text/javascript,export const cloudClient = async()=>globalThis.__syncApi;export const cloudProject="https://project.supabase.co"',shortCircuit:true};
  if(specifier==='./cloud-local')return {url:'data:text/javascript,export const {readCloudSetting,writeCloudSetting,cloudLocalRecords,cloudBaseline,cloudConflictId,validateCloudCapacity,applyCloudRecords}=globalThis.__syncLocal',shortCircuit:true};
- if(specifier==='./items')return {url:'data:text/javascript,export const rescheduleItem=async()=>({skippedReminderCount:0})',shortCircuit:true};
+ if(specifier==='./items')return {url:'data:text/javascript,export const repairSyncedAlerts=async()=>globalThis.__missing',shortCircuit:true};
  if(specifier==='./notification-cleanup')return {url:'data:text/javascript,export const processNotificationCleanup=async()=>{}',shortCircuit:true};
  if(specifier.startsWith('@/'))return nextResolve(new URL('../src/'+specifier.slice(2)+'.ts',import.meta.url).href,context);
  return nextResolve(specifier,context);
@@ -40,4 +38,35 @@ test('account switching and paused state prevent network sync',async()=>{
 test('matching cloud snapshot avoids upload, and invalid protocol cannot reach apply',async()=>{
  remote={revision:2,protocol:1,records:local};await syncCloud();assert.equal(writes,0);assert.deepEqual(applied,local);
  applied=undefined;remote.protocol=2;await assert.rejects(syncCloud(),/Update Duewise/);assert.equal(applied,undefined);
+});
+
+test('a local edit can finish during upload and survives the cloud checkpoint', async (t) => {
+  const { withDataGate, assertLocalWritesAllowed } = await import('../src/services/data-gate.ts');
+  const started = Promise.withResolvers();
+  const upload = Promise.withResolvers();
+  t.mock.method(globalThis.__syncApi, 'rpc', () => {
+    started.resolve();
+    return upload.promise;
+  });
+  const syncing = syncCloud();
+  await started.promise;
+  try {
+    assertLocalWritesAllowed();
+    await withDataGate(async () => { local = { [id]: { ...item, name: 'Edited offline' } }; });
+  } finally {
+    upload.resolve({ data: 2, error: null });
+    await syncing;
+  }
+  assert.equal(applied[id].name, 'Edited offline');
+  assert.equal(JSON.parse(settings.get('baseline'))[id].name, 'Plan');
+});
+
+test('future unscheduled alerts stay pending until repaired, elapsed alerts drop out', async () => {
+  settings.set('pendingAlerts', '[1]');
+  globalThis.__missing = 1;
+  assert.equal((await syncCloud()).skippedAlerts, 1);
+  assert.equal(settings.get('pendingAlerts'), '[1]');
+  globalThis.__missing = 0;
+  assert.equal((await syncCloud()).skippedAlerts, 0);
+  assert.equal(settings.get('pendingAlerts'), '[]');
 });

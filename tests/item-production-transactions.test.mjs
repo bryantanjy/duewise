@@ -51,6 +51,31 @@ test.beforeEach(() => {
   globalThis.__itemTestCancel = async () => {};
 });
 
+test('cloud alert repair retries a denied future alert and preserves scheduled alerts and snoozes', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: new Date('2030-06-01T12:00:00') });
+  const itemId = await sqlite.repository.createItemRecord({ ...input, targetDate: '2030-06-10' });
+  const insert = sqlite.database.prepare(
+    'INSERT INTO reminders (item_id, days_before, notification_id, is_snooze) VALUES (?, ?, ?, ?)'
+  );
+  insert.run(itemId, 0, null, 0);
+  insert.run(itemId, 30, null, 0);
+  insert.run(itemId, 2, 'existing', 0);
+  insert.run(itemId, 0, 'snoozed', 1);
+  const attempts = [];
+  let granted = false;
+  globalThis.__itemTestSchedule = async ({ daysBefore }) => {
+    attempts.push(daysBefore);
+    return granted ? 'recovered' : null;
+  };
+  assert.equal(await service.repairSyncedAlerts(itemId), 1);
+  granted = true;
+  assert.equal(await service.repairSyncedAlerts(itemId), 0);
+  assert.equal(await service.repairSyncedAlerts(itemId), 0);
+  assert.deepEqual(attempts, [0, 0]);
+  const rows = sqlite.database.prepare('SELECT notification_id FROM reminders ORDER BY id').all();
+  assert.deepEqual(rows.map(row => row.notification_id), ['recovered', null, 'existing', 'snoozed']);
+});
+
 test('production edit rolls back fields and rows when a staged reminder insert fails', async () => {
   const itemId = await sqlite.repository.createItemRecord(input);
   await sqlite.repository.commitCreatedReminders(itemId, [{ daysBefore: 0, notificationId: 'old' }]);

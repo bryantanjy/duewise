@@ -15,11 +15,18 @@ export function cloudLocalRecords(remote: CloudRecords = {}): CloudRecords {
     const rows = tx.select().from(items).orderBy(items.id).all();
     const records: CloudRecords = {};
     const claimed = new Set(rows.map(row => row.syncId).filter(Boolean));
+    const matches = new Map<string, string[]>();
+    for (const [id, record] of Object.entries(remote).reverse()) {
+      if (claimed.has(id)) continue;
+      const key = backupItemKey(record);
+      const ids = matches.get(key);
+      if (ids) ids.push(id);
+      else matches.set(key, [id]);
+    }
     rows.forEach((row, index) => {
-      const matching = !row.syncId ? Object.entries(remote).find(([id, item]) => !claimed.has(id) && backupItemKey(item) === backupItemKey(values[index]))?.[0] : undefined;
+      const matching = !row.syncId && matches.size ? matches.get(backupItemKey(values[index]))?.pop() : undefined;
       const id = row.syncId ?? matching ?? randomUUID();
       if (!row.syncId) tx.update(items).set({ syncId: id }).where(eq(items.id, row.id)).run();
-      claimed.add(id);
       records[id] = values[index];
     });
     return records;
@@ -45,7 +52,7 @@ export function validateCloudCapacity(records: CloudRecords) {
   if (bytes > MAX_TOTAL_ATTACHMENT_BYTES) throw new Error('The merged attachments exceed the 25 MB limit. Remove unused attachments before syncing.');
   if (new TextEncoder().encode(JSON.stringify(records)).length > 50 * 1024 * 1024) throw new Error('Cloud data exceeds the 50 MB sync limit.');
 }
-export function applyCloudRecords(records: CloudRecords, revision = 0) {
+export function applyCloudRecords(records: CloudRecords, revision = 0, baseline = records) {
   validateCloudCapacity(records);
   return db.transaction(tx => {
     const rows = tx.select().from(items).orderBy(items.id).all();
@@ -87,7 +94,7 @@ export function applyCloudRecords(records: CloudRecords, revision = 0) {
     const pending = JSON.parse(readCloudSetting('pendingAlerts') ?? '[]') as number[];
     save('pendingAlerts', JSON.stringify([...new Set([...pending, ...changed])]));
     save('revision', String(revision));
-    save('baseline', JSON.stringify(records));
+    save('baseline', JSON.stringify(baseline));
     save('lastSync', new Date().toISOString());
     return changed;
   });

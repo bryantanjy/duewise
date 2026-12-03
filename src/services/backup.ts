@@ -8,11 +8,21 @@ import { rescheduleItem } from './items';
 
 type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
+function groupByItem<T extends { itemId: number }>(rows: T[]) {
+  const groups = new Map<number, T[]>();
+  for (const row of rows) {
+    const group = groups.get(row.itemId);
+    if (group) group.push(row);
+    else groups.set(row.itemId, [row]);
+  }
+  return groups;
+}
+
 export function snapshot(tx: Transaction): Backup {
   const storedCategories = new Map(tx.select().from(categories).all().map((category) => [category.id, category]));
-  const storedReminders = tx.select().from(reminders).all();
-  const storedHistory = tx.select().from(itemHistory).all();
-  const storedAttachments = tx.select().from(attachments).all();
+  const storedReminders = groupByItem(tx.select().from(reminders).all());
+  const storedHistory = groupByItem(tx.select().from(itemHistory).all());
+  const storedAttachments = groupByItem(tx.select().from(attachments).all());
   return backupSchema.parse({
     format: 'duewise-backup', version: 3, exportedAt: new Date().toISOString(),
     items: tx.select().from(items).orderBy(items.id).all().map((item) => {
@@ -23,9 +33,9 @@ export function snapshot(tx: Transaction): Backup {
         repeatType: item.repeatType, repeatInterval: item.repeatInterval, importance: item.importance,
         costMinor: item.costMinor, costCurrency: item.costCurrency,
         notes: item.notes, archived: item.archived, createdAt: item.createdAt, updatedAt: item.updatedAt,
-        attachments: storedAttachments.filter(row => row.itemId === item.id).map(({ name, mimeType, size, base64 }) => ({ name, mimeType, size, base64 })),
-        reminderDays: storedReminders.filter((row) => row.itemId === item.id && !row.isSnooze && row.enabled).map((row) => row.daysBefore),
-        history: storedHistory.filter((row) => row.itemId === item.id).map((row) => ({
+        attachments: (storedAttachments.get(item.id) ?? []).map(({ name, mimeType, size, base64 }) => ({ name, mimeType, size, base64 })),
+        reminderDays: (storedReminders.get(item.id) ?? []).filter((row) => !row.isSnooze && row.enabled).map((row) => row.daysBefore),
+        history: (storedHistory.get(item.id) ?? []).map((row) => ({
           action: row.action, previousDate: row.previousDate, newDate: row.newDate, createdAt: row.createdAt,
         })),
       };

@@ -1,4 +1,5 @@
 import { withDataGate } from './data-gate';
+import { reminderDateFor } from '../utils/reminder-time';
 import { validateCost } from '@/utils/subscription-cost';
 import { eq } from 'drizzle-orm';
 import { isRunningInExpoGo } from 'expo';
@@ -204,6 +205,32 @@ export async function createItem(input: CreateItemInput): Promise<CreateItemResu
 
 export async function rescheduleItem(itemId: number): Promise<CreateItemResult> {
   return withItemMutation(itemId, () => reportCompensationFailure('rescheduleItem', () => operations.rescheduleItem(itemId)));
+}
+
+export function repairSyncedAlerts(itemId: number): Promise<number> {
+  return withItemMutation(itemId, async () => {
+    const item = db.select().from(items).where(eq(items.id, itemId)).get();
+    if (!item || item.archived) return 0;
+    const rows = db.select().from(reminders).where(eq(reminders.itemId, itemId)).all();
+    let missing = 0;
+    for (const row of rows) {
+      if (row.isSnooze || !row.enabled || row.notificationId) continue;
+      if (reminderDateFor(item.targetDate, row.daysBefore, item.reminderTime).getTime() <= Date.now()) continue;
+      const service = await loadNotificationService();
+      const id = await service?.deviceNotificationAdapter.schedule({
+        itemId, itemName: item.name, targetDate: item.targetDate,
+        reminderTime: item.reminderTime, daysBefore: row.daysBefore,
+      });
+      if (!id) { missing++; continue; }
+      try {
+        db.update(reminders).set({ notificationId: id }).where(eq(reminders.id, row.id)).run();
+      } catch (error) {
+        await enqueueNotificationCleanup([id]);
+        throw error;
+      }
+    }
+    return missing;
+  });
 }
 
 export async function updateItem(itemId: number, input: CreateItemInput): Promise<CreateItemResult> {
