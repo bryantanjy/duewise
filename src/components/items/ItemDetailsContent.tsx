@@ -1,24 +1,27 @@
+import SpringPressable from '@/components/ui/SpringPressable';
+import { DisclosureBody, DisclosureChevron } from '@/components/ui/DisclosureMotion';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ActivityIndicator, findNodeHandle, Platform, Pressable, Text, View, useWindowDimensions } from 'react-native';
+import Animated, { FadeInDown, ReduceMotion } from 'react-native-reanimated';
+import { CompletionCheckmark } from '@/components/ui/AnimatedCheckmark';
 import Share2 from 'lucide-react-native/icons/share-2';
 import Copy from 'lucide-react-native/icons/copy';
 import Check from 'lucide-react-native/icons/check';
 import Clock from 'lucide-react-native/icons/clock';
-import Pencil from 'lucide-react-native/icons/pencil';
 import Calendar from 'lucide-react-native/icons/calendar';
 import Archive from 'lucide-react-native/icons/archive';
 import Trash from 'lucide-react-native/icons/trash';
-import ChevronDown from 'lucide-react-native/icons/chevron-down';
-import ChevronUp from 'lucide-react-native/icons/chevron-up';
 import { useTheme } from '@/hooks/use-theme';
 import { daysUntil } from '@/utils/dates';
 import { formatDateForDisplay } from '@/utils/item-form';
 import { formatReminderTime, reminderDateFor } from '@/utils/reminder-time';
-import { repeatLabel } from '@/utils/recurrence';
+import { nextFutureOccurrence, repeatLabel } from '@/utils/recurrence';
 import { alertScheduleStatus, isMissingFutureAlert, type ReminderDeviceStatus } from '@/utils/reminder-status';
 import type { buildRenewalHistoryModel } from '@/utils/item-history-model';
 
 import { formatCost } from '@/utils/subscription-cost';
+
+const completionEntry = FadeInDown.duration(180).reduceMotion(ReduceMotion.System);
 
 export type DetailItem = {
   costMinor?: number | null; costCurrency?: string | null;
@@ -31,8 +34,8 @@ export type DetailAction = 'complete' | 'restore' | 'snooze' | 'refresh' | 'arch
 type Props = {
   item: DetailItem; reminders: DetailReminder[]; history: NonNullable<ReturnType<typeof buildRenewalHistoryModel>>[];
   deviceStatus?: ReminderDeviceStatus; nextReminder?: string; activeAction?: DetailAction;
-  error?: string; message?: string;
-  onComplete: () => void; onRestore: () => void; onEdit: () => void; onReschedule: () => void;
+  error?: string; message?: string; completed?: boolean; showDone?: boolean;
+  onComplete: () => void; onRestore: () => void; onReschedule: () => void; onEdit: (section: 'notes' | 'cost') => void;
   onCheckSchedule: () => void; onSnooze: () => void; onRefresh: () => void; onSettings: () => void; onArchive: () => void; onDelete: () => void;
   onCalendarExport: () => void;
   onDuplicate: () => void;
@@ -45,7 +48,6 @@ export default function ItemDetailsContent(props: Props) {
   const colors = useTheme();
   const { fontScale } = useWindowDimensions();
   const [showSchedule, setShowSchedule] = useState(false);
-  const [showHistory, setShowHistory] = useState(false);
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 30000);
@@ -67,8 +69,11 @@ export default function ItemDetailsContent(props: Props) {
   const hasFutureConfigured = schedule.some(row => row.enabled && !row.isSnooze && row.scheduledFor && Date.parse(row.scheduledFor) > now);
   const hasEnabled = reminders.some(row => row.enabled && !row.isSnooze);
   const nextAlert = nextReminder && deviceStatus?.state === 'ready' && !item.archived ? nextReminder : undefined;
-  const repeatDescription = item.repeatType === 'none' ? 'One-time reminder. Mark it done to move it to your archive.'
-    : `Repeats ${item.repeatType === 'custom' ? `every ${item.repeatInterval} ${item.repeatInterval === 1 ? 'day' : 'days'}` : repeat.toLowerCase()} after you mark it complete. The next due date follows the current schedule; missed dates are skipped.`;
+  let completionHint = item.archived ? 'Restore to return this reminder to your active list.' : 'Marking done archives this reminder.';
+  if (!item.archived && item.repeatType !== 'none') {
+    try { completionHint = `Marking done moves the due date to ${formatDateForDisplay(nextFutureOccurrence(item.targetDate, item.repeatType, item.repeatInterval))}.`; }
+    catch { completionHint = 'Edit the repeat schedule before completing this reminder.'; }
+  }
   const scheduleMessage = item.archived ? 'Alerts are paused while this item is archived.'
     : !deviceStatus ? 'Checking the notification schedule...'
     : deviceStatus.state === 'blocked' ? deviceStatus.blockedReason === 'channel' ? 'The Duewise reminders channel is turned off.' : deviceStatus.blockedReason === 'channel-missing' ? 'The reminder channel needs to be set up on this phone.' : 'Notifications are disabled on this device.'
@@ -78,22 +83,23 @@ export default function ItemDetailsContent(props: Props) {
     : !hasEnabled ? 'No reminder days are enabled.'
     : hasUnscheduled ? 'A future alert is missing from this phone.'
     : 'No upcoming alert is scheduled.';
-  const panel = { backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1, borderRadius: 16 };
+  const panel = { backgroundColor: colors.surface, borderColor: colors.cardBorder, borderWidth: 1, borderRadius: 16 };
 
   return <View>
+    <Text accessibilityRole="header" selectable style={{ fontSize: 30, lineHeight: 39, fontWeight: '600', letterSpacing: -0.8, color: colors.text, marginBottom: 6 }}>{item.name}</Text>
     <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
       <View style={{ height: 6, width: 6, borderRadius: 3, backgroundColor: item.categoryColor ?? colors.primary }} />
       <Text style={{ fontSize: 13, lineHeight: 20, color: colors.textSecondary }}>{item.categoryName ?? 'Uncategorized'}</Text>
       {item.importance === 'high' ? <Text style={{ fontSize: 12, color: colors.danger }}> / High priority</Text> : null}
     </View>
-    <Text accessibilityRole="header" selectable style={{ fontSize: 30, lineHeight: 39, fontWeight: '600', letterSpacing: -0.8, color: colors.text, marginTop: 9 }}>{item.name}</Text>
+
 
     <View style={{ ...panel, padding: 20, marginTop: 22 }}>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 8 }}>
         <Text style={{ fontSize: 12, lineHeight: 19, color: colors.textSecondary }}>Due date</Text>
         <Text style={{ fontSize: 12, lineHeight: 19, fontWeight: '500', color: dueColor }}>{dueStatus}</Text>
       </View>
-      <Text style={{ marginTop: 7, fontSize: 25, lineHeight: 33, letterSpacing: -0.6, fontWeight: '500', color: colors.text }}>{formatDateForDisplay(item.targetDate)}</Text>
+      <Animated.Text key={item.targetDate} entering={completionEntry} style={{ marginTop: 7, fontSize: 25, lineHeight: 33, letterSpacing: -0.6, fontWeight: '500', color: colors.text }}>{formatDateForDisplay(item.targetDate)}</Animated.Text>
       <View style={{ borderTopWidth: 1, borderTopColor: colors.border, marginTop: 17, paddingTop: 14, flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', justifyContent: 'space-between', gap: 8 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           <Clock size={16} color={colors.textSecondary} strokeWidth={1.7} />
@@ -101,36 +107,38 @@ export default function ItemDetailsContent(props: Props) {
         </View>
         <Text style={{ fontSize: 16, lineHeight: 23, fontWeight: '500', color: colors.text }}>{formatReminderTime(item.reminderTime)}</Text>
       </View>
-      <Text style={{ marginTop: 12, fontSize: 12, lineHeight: 19, color: colors.textSecondary }}>
-        {repeatDescription}
-      </Text>
-      {item.costMinor != null && item.costCurrency ? <Text style={{ marginTop: 12, color: colors.text, fontSize: 16, lineHeight: 24 }}>{formatCost(item.costMinor, item.costCurrency)} per occurrence</Text> : null}
+      <View style={{ flexDirection: fontScale > 1.3 ? 'column' : 'row', gap: 8, marginTop: 18 }}>
+    <SpringPressable scale={0.96} accessibilityRole="button" accessibilityState={{ disabled: busy || props.showDone, busy }} disabled={busy || props.showDone}
+      onPress={item.archived ? props.onRestore : props.onComplete}
+      style={({ pressed }) => ({ flexGrow: 1, minHeight: 52, paddingHorizontal: 20, paddingVertical: 12,
+        flexDirection: 'row', gap: 9, alignItems: 'center', justifyContent: 'center', borderRadius: 14,
+        backgroundColor: props.showDone ? colors.successSoft : colors.primaryFill, opacity: !props.showDone && busy ? 0.55 : pressed ? 0.85 : 1 })}>
+      {props.showDone ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        <CompletionCheckmark color={colors.success} /><Text style={{ color: colors.success, fontWeight: '600', fontSize: 15 }}>Done</Text>
+      </View> : <>
+        {activeAction === 'complete' || activeAction === 'restore' ? <ActivityIndicator color={colors.onPrimary} size="small" /> : <Check size={19} color={colors.onPrimary} />}
+        <Text style={{ fontSize: 15, lineHeight: 23, fontWeight: '600', color: colors.onPrimary }}>{item.archived ? activeAction === 'restore' ? 'Restoring...' : 'Restore reminder' : activeAction === 'complete' ? 'Marking done...' : 'Mark done'}</Text>
+      </>}
+    </SpringPressable>
+      {!item.archived ? <QuietAction label="Snooze" icon={<Clock size={16} color={colors.primary} />}
+        disabled={busy || deviceStatus?.state !== 'ready'} onPress={props.onSnooze} /> : null}
+      </View>
+      <Text style={{ marginTop: 12, fontSize: 13, lineHeight: 20, color: colors.textSecondary }}>{completionHint}</Text>
     </View>
 
-    <Pressable accessibilityRole="button" accessibilityState={{ disabled: busy, busy }} disabled={busy}
-      onPress={item.archived ? props.onRestore : props.onComplete}
-      style={({ pressed }) => ({ marginTop: 18, minHeight: 52, paddingHorizontal: 20, paddingVertical: 12,
-        flexDirection: 'row', gap: 9, alignItems: 'center', justifyContent: 'center', borderRadius: 14,
-        backgroundColor: colors.primaryFill, opacity: busy ? 0.55 : pressed ? 0.85 : 1 })}>
-      {activeAction === 'complete' || activeAction === 'restore' ? <ActivityIndicator color={colors.onPrimary} size="small" /> : <Check size={19} color={colors.onPrimary} />}
-      <Text style={{ fontSize: 15, lineHeight: 23, fontWeight: '600', color: colors.onPrimary }}>{item.archived ? activeAction === 'restore' ? 'Restoring...' : 'Restore reminder' : activeAction === 'complete' ? 'Marking done...' : 'Mark done'}</Text>
-    </Pressable>
-    <Text style={{ marginTop: 8, fontSize: 12, lineHeight: 19, color: colors.textSecondary, textAlign: 'center' }}>
-      {item.archived ? 'Returns this item to your active reminders.' : item.repeatType === 'none' ? 'Moves this item to your archive.' : 'Completes this occurrence and schedules the next one.'}
-    </Text>
-
-    {!item.archived ? <View style={{ flexDirection: fontScale > 1.3 ? 'column' : 'row', gap: 8, marginTop: 18 }}>
-      <QuietAction label="Edit" icon={<Pencil size={16} color={colors.primary} />} disabled={busy} onPress={props.onEdit} />
-      <QuietAction label="Date & time" icon={<Calendar size={16} color={colors.primary} />} disabled={busy} onPress={props.onReschedule} />
-      <QuietAction label={activeAction === 'snooze' ? 'Snoozing...' : 'Snooze'} icon={<Clock size={16} color={colors.primary} />}
-        disabled={busy || deviceStatus?.state !== 'ready'} onPress={props.onSnooze} />
-    </View> : null}
-
     {props.error ? <Text accessibilityRole="alert" selectable style={{ padding: 14, borderRadius: 12, marginTop: 16, fontSize: 13, lineHeight: 21, color: colors.danger, backgroundColor: colors.dangerSoft }}>{props.error}</Text> : null}
-    {props.message ? <Text accessibilityLiveRegion="polite" style={{ padding: 14, borderRadius: 12, marginTop: 16, fontSize: 13, lineHeight: 21, color: colors.text, backgroundColor: colors.primarySoft }}>{props.message}</Text> : null}
+    {props.message ? <Animated.View key={props.completed ? 'completion' : 'feedback'} entering={props.completed ? completionEntry : undefined}
+      style={{ padding: 14, borderRadius: 12, marginTop: 16, flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: props.completed ? colors.successSoft : colors.primarySoft }}>
+      {props.completed ? <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+        <Check size={19} color={colors.success} />
+      </View> : null}
+      <Text accessibilityLiveRegion="polite" style={{ flex: 1, fontSize: 13, lineHeight: 21, color: colors.text }}>{props.message}</Text>
+    </Animated.View> : null}
 
-    <SectionTitle>Reminders</SectionTitle>
+    <SectionTitle>Schedule</SectionTitle>
     <View style={{ ...panel, paddingHorizontal: 18 }}>
+      <Text style={{ paddingTop: 16, color: colors.text }}>Repeat: {repeat}</Text>
+      {!item.archived ? <TextAction label="Edit date & time" onPress={props.onReschedule} disabled={busy} /> : null}
       <View style={{ paddingTop: 17, paddingBottom: 12 }}>
         <Text style={{ fontSize: 12, lineHeight: 19, color: colors.textSecondary }}>{nextAlert ? deviceStatus?.timing === 'may-be-delayed' ? 'Next alert requested for' : 'Next alert' : 'Notification status'}</Text>
         <Text accessibilityLiveRegion="polite" style={{ marginTop: 5, fontSize: 14, lineHeight: 22, fontWeight: '500', color: colors.text }}>{scheduleMessage}</Text>
@@ -154,9 +162,9 @@ export default function ItemDetailsContent(props: Props) {
       {reminders.length > 0 ? <Pressable accessibilityRole="button" accessibilityState={{ expanded: showSchedule }}
         onPress={() => setShowSchedule(!showSchedule)} style={{ minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
         <Text style={{ fontSize: 13, lineHeight: 20, color: colors.primary }}>{showSchedule ? 'Hide' : 'View'} schedule ({reminders.length})</Text>
-        {showSchedule ? <ChevronUp size={16} color={colors.primary} /> : <ChevronDown size={16} color={colors.primary} />}
+        <DisclosureChevron expanded={showSchedule} color={colors.primary} size={16} />
       </Pressable> : <Text style={{ paddingBottom: 17, fontSize: 12, lineHeight: 19, color: colors.textSecondary }}>No reminder days configured.</Text>}
-      {showSchedule ? schedule.slice().sort((a, b) => b.daysBefore - a.daysBefore).map((row) => {
+      <DisclosureBody expanded={showSchedule}>{schedule.slice().sort((a, b) => b.daysBefore - a.daysBefore).map((row) => {
         const status = row.status;
         return <View key={row.id} style={{ paddingVertical: 13, borderTopWidth: 1, borderTopColor: colors.border, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 8 }}>
           <View style={{ flexShrink: 1 }}>
@@ -165,32 +173,21 @@ export default function ItemDetailsContent(props: Props) {
           </View>
           <Text style={{ fontSize: 12, lineHeight: 20, color: status === 'Scheduled' ? colors.success : colors.textSecondary }}>{status}</Text>
         </View>;
-      }) : null}
+      })}</DisclosureBody>
     </View>
-
-    {item.notes ? <View><SectionTitle>Notes</SectionTitle><Text selectable style={{ fontSize: 14, lineHeight: 24, color: colors.text }}>{item.notes}</Text></View> : null}
 
     <SectionTitle>Details</SectionTitle>
-    <View style={{ borderTopWidth: 1, borderTopColor: colors.border }}>
-      {[{ label: 'Date type', value: item.dateType }, { label: 'Priority', value: item.importance }, { label: 'Repeat', value: repeat }].map((row) => <View key={row.label}
-        style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 12, paddingVertical: 13, borderBottomWidth: 1, borderBottomColor: colors.border }}>
-        <Text style={{ fontSize: 13, lineHeight: 20, color: colors.textSecondary }}>{row.label}</Text>
-        <Text style={{ fontSize: 13, lineHeight: 20, color: colors.text, textTransform: 'capitalize' }}>{row.value}</Text>
-      </View>)}
+    <View style={{ ...panel, paddingHorizontal: 16 }}>
+      {item.notes ? <DetailRow title="Notes"><Text selectable style={{ color: colors.text }}>{item.notes}</Text></DetailRow>
+        : !item.archived ? <TextAction label="+ Add note" disabled={busy} onPress={() => props.onEdit('notes')} /> : null}
+      {item.costMinor != null && item.costCurrency ? <DetailRow title="Cost"><Text style={{ color: colors.text, fontVariant: ['tabular-nums'] }}>{formatCost(item.costMinor, item.costCurrency)} per occurrence</Text></DetailRow>
+        : !item.archived ? <TextAction label="+ Add cost" disabled={busy} onPress={() => props.onEdit('cost')} /> : null}
+      {props.attachmentContent}
+      {history.length ? <DetailRow title="Renewal history">{history.map(entry => <View key={entry.id} style={{ marginBottom: 10 }}>
+        <Text style={{ color: colors.text }}>From {entry.previousDate} to {entry.newDate}</Text><Text style={{ color: colors.textSecondary }}>{entry.changedAt}</Text>
+      </View>)}</DetailRow> : null}
+      <DetailRow title="Reminder settings"><Text style={{ color: colors.text }}>Date type: {item.dateType}{'\n'}Priority: {item.importance}</Text></DetailRow>
     </View>
-
-    {history.length > 0 ? <View style={{ marginTop: 22 }}>
-      <Pressable accessibilityRole="button" accessibilityState={{ expanded: showHistory }} onPress={() => setShowHistory(!showHistory)}
-        style={{ minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-        <Text style={{ fontSize: 17, lineHeight: 25, fontWeight: '600', color: colors.text }}>History ({history.length})</Text>
-        {showHistory ? <ChevronUp size={17} color={colors.textSecondary} /> : <ChevronDown size={17} color={colors.textSecondary} />}
-      </Pressable>
-      {showHistory ? history.map((entry) => <View key={entry.id} style={{ paddingVertical: 14, borderTopWidth: 1, borderTopColor: colors.border }}>
-        <Text style={{ fontSize: 13, lineHeight: 21, color: colors.text }}>From {entry.previousDate}</Text>
-        <Text style={{ fontSize: 13, lineHeight: 21, color: colors.text }}>To {entry.newDate}</Text>
-        <Text style={{ fontSize: 12, lineHeight: 20, marginTop: 5, color: colors.textSecondary }}>{entry.changedAt}</Text>
-      </View>) : null}
-    </View> : null}
 
     {Platform.OS !== 'web' && !item.archived ? <View style={{ marginTop: 22, ...panel, paddingHorizontal: 18, paddingVertical: 6 }}>
       <TextAction label={activeAction === 'calendar' ? 'Opening calendar...' : 'Add to calendar'}
@@ -203,13 +200,25 @@ export default function ItemDetailsContent(props: Props) {
         onPress={() => props.onShare(findNodeHandle(shareAnchor.current) ?? undefined)} disabled={busy} />
       <Text style={{ color: colors.textSecondary, fontSize: 12, lineHeight: 19, marginBottom: 10 }}>Share the name, due date, repeat schedule, and cost. Notes and attachments stay private.</Text>
     </View> : null}
-    {props.attachmentContent}
     <SectionTitle>Manage reminder</SectionTitle>
     <View style={{ borderTopWidth: 1, borderTopColor: colors.border }}>
       <TextAction label="Duplicate reminder" icon={<Copy size={17} color={colors.primary} />} onPress={props.onDuplicate} disabled={busy} />
       {!item.archived ? <TextAction label={activeAction === 'archive' ? 'Archiving...' : 'Archive reminder'} icon={<Archive size={17} color={colors.textSecondary} />} onPress={props.onArchive} disabled={busy} muted /> : null}
       <TextAction label={activeAction === 'delete' ? 'Deleting...' : 'Delete permanently'} icon={<Trash size={17} color={colors.danger} />} onPress={props.onDelete} disabled={busy} danger />
     </View>
+  </View>;
+}
+
+export function DetailRow({ title, children, initiallyOpen = false }: { title: string; children: ReactNode; initiallyOpen?: boolean }) {
+  const colors = useTheme();
+  const [open, setOpen] = useState(initiallyOpen);
+  return <View style={{ borderBottomWidth: 1, borderBottomColor: colors.border }}>
+    <Pressable accessibilityRole="button" accessibilityState={{ expanded: open }} onPress={() => setOpen(!open)}
+      style={{ minHeight: 52, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+      <Text style={{ color: colors.text, fontSize: 16 }}>{title}</Text>
+      <DisclosureChevron expanded={open} color={colors.textSecondary} size={16} />
+    </Pressable>
+    <DisclosureBody expanded={open}><View style={{ paddingBottom: 16 }}>{children}</View></DisclosureBody>
   </View>;
 }
 
@@ -220,8 +229,8 @@ function SectionTitle({ children }: { children: ReactNode }) {
 function QuietAction({ label, icon, disabled, onPress }: { label: string; icon: ReactNode; disabled: boolean; onPress: () => void }) {
   const colors = useTheme();
   return <Pressable accessibilityRole="button" disabled={disabled} accessibilityState={{ disabled }} onPress={onPress}
-    style={({ pressed }) => ({ flex: 1, minHeight: 66, paddingVertical: 11, paddingHorizontal: 5, gap: 6, alignItems: 'center', justifyContent: 'center',
-      borderRadius: 12, borderWidth: 1, borderColor: colors.border, backgroundColor: pressed ? colors.surfaceInset : colors.surface, opacity: disabled ? 0.45 : 1 })}>
+    style={({ pressed }) => ({ flex: 1, minHeight: 52, paddingVertical: 11, paddingHorizontal: 5, gap: 6, alignItems: 'center', justifyContent: 'center',
+      borderRadius: 12, borderWidth: 1, borderColor: colors.cardBorder, backgroundColor: pressed ? colors.surfaceInset : colors.surfaceRaised === '#F9F9FB' ? colors.background : colors.surfaceRaised, opacity: disabled ? 0.45 : 1 })}>
     {icon}<Text style={{ fontSize: 12, lineHeight: 18, color: colors.text }}>{label}</Text>
   </Pressable>;
 }

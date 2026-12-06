@@ -8,21 +8,20 @@ Keep expiry dates, renewals, and important moments in one place.
 
 Duewise is a local-first reminder app built with Expo and React Native. Track what is coming up, choose when to be reminded, and manage reminders without creating an account or running a backend.
 
-**Version:** 1.9.3 ? **Primary testing target:** Android
-
-<img src="docs/images/home-preview.png" alt="Duewise home screen preview with a passport renewal due in 12 days and one overdue reminder" width="300" />
+**Version 1.10.0** · Android is the primary testing target. [Release history](CHANGELOG.md)
 
 ## Features
 
-- **Home dashboard:** next reminder, overdue count, and upcoming items.
-- **Reminder library:** search names, categories, and notes; filter by date, category, priority, or repeat rule; change the sort order.
-- **Calendar:** reminder indicators, selected-day agenda, recurring occurrence previews, and creation with the selected date prefilled.
-- **Flexible scheduling:** target date, local reminder time, and multiple advance alerts.
+- **Home dashboard** with overdue and upcoming reminders, category-tinted date badges, and shortcuts to overdue items and monthly spending.
+- **Reminder library** with search, sorting, and multiple selections within date, category, priority, and repeat filters.
+- **Swipeable calendar** with reminder indicators, a selected-day agenda, recurring occurrence previews, and creation with the selected date prefilled.
+- **Flexible scheduling** with templates, a custom calendar and looping time wheels, and multiple advance alerts.
 - **Repeat rules:** one-time, daily, weekly, monthly, yearly, or every N days.
 - **Reminder actions:** mark done, snooze for one hour, edit, archive, restore, or delete. Supported notifications also offer completion and snooze actions.
-- **Details and history:** next requested alert, per-alert schedule status, notes, and renewal history.
-- **Backup and restore:** save a JSON backup to a chosen folder, preview an import, and skip matching items.
-- **Appearance:** light, dark, or system theme, with reduced-motion support for page transitions.
+- **Reminder details** show the next due date before completion and group notes, costs, attachments, and renewal history.
+- **Backup and restore** previews active and archived reminders to add and duplicates to skip before importing.
+- **Home-screen widgets** show urgent reminders, overdue and spending summaries, or a dashboard with a quick-add shortcut. Android adapts to the available launcher size, and iOS offers three sizes.
+- **Appearance** follows the system or a light or dark preference. Navigation and controls support Reduce Motion, with haptic feedback on supported devices.
 
 Built-in categories cover vehicles, documents, food, subscriptions, warranties, medicine, products, and other items.
 
@@ -112,6 +111,8 @@ eas build --platform android --profile production
 Set the user-facing version in `app.json` and keep `package.json` / `package-lock.json` aligned. EAS manages build numbers remotely; preview and production profiles auto-increment them. The Settings version label reads the Expo configuration.
 
 Changes to permissions, native plugins, or backup rules require rebuilding the app. Reloading JavaScript cannot update those parts of an installed APK. iOS distribution additionally requires a bundle identifier and Apple signing configuration.
+
+For 1.10.0, rebuild existing development clients to include Expo Blur, Expo Haptics, and native Calendar paging and widget configuration.
 
 See [Expo's APK build guide](https://docs.expo.dev/build-reference/apk/) for build and installation details.
 

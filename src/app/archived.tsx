@@ -1,12 +1,12 @@
 import { useDialog } from '@/components/ui/Dialog';
-import { count, desc, eq } from 'drizzle-orm';
+import { count, desc, eq, sql } from 'drizzle-orm';
 import { useLiveQuery } from 'drizzle-orm/expo-sqlite';
 import { router } from 'expo-router';
 import ArchiveRestore from 'lucide-react-native/icons/archive-restore';
 import ChevronLeft from 'lucide-react-native/icons/chevron-left';
 import ExternalLink from 'lucide-react-native/icons/external-link';
 import Trash from 'lucide-react-native/icons/trash';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -15,6 +15,7 @@ import { db } from '@/db';
 import { categories, items, reminders } from '@/db/schema';
 import { deleteItem, restoreItem } from '@/services/items';
 import { buildArchivedItemModel } from '@/utils/archived-item-model';
+import { formatReminderTime, reminderDateFor } from '@/utils/reminder-time';
 import { formatDateForDisplay } from '@/utils/item-form';
 import { useTheme } from '@/hooks/use-theme';
 
@@ -26,6 +27,8 @@ const archivedItemsQuery = db
     importance: items.importance,
     name: items.name,
     reminderCount: count(reminders.id),
+    reminderTime: items.reminderTime,
+    savedDays: sql<string | null>`group_concat(case when ${reminders.isSnooze} = 0 then ${reminders.daysBefore} end)`,
     repeatType: items.repeatType,
     repeatInterval: items.repeatInterval,
     targetDate: items.targetDate,
@@ -41,6 +44,7 @@ const archivedItemsQuery = db
     items.repeatType,
     items.repeatInterval,
     items.targetDate,
+    items.reminderTime,
     categories.name,
     categories.color,
   )
@@ -50,10 +54,15 @@ export default function ArchivedItemsScreen() {
   const colors = useTheme();
   const showDialog = useDialog();
   const { data, error, updatedAt } = useLiveQuery(archivedItemsQuery);
-  const models = useMemo(() => data.map(buildArchivedItemModel), [data]);
+  const models = useMemo(() => data.map(row => ({ ...buildArchivedItemModel(row), reminderTime: row.reminderTime, savedDays: row.savedDays })), [data]);
   const [activeItemId, setActiveItemId] = useState<number>();
   const [activeAction, setActiveAction] = useState<'delete' | 'restore'>();
   const [actionError, setActionError] = useState<string>();
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 30000);
+    return () => clearInterval(timer);
+  }, []);
 
   async function handleRestore(itemId: number) {
     setActiveItemId(itemId);
@@ -134,14 +143,7 @@ export default function ArchivedItemsScreen() {
         contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 64, paddingTop: 8 }}
         showsVerticalScrollIndicator={false}
         ListHeaderComponent={<View style={{ paddingBottom: 24 }}>
-          <Text className="text-[11px] font-bold uppercase tracking-[1.5px] text-app-primary">
-            Saved, Not Scheduled
-          </Text>
-          <Text className="mt-0.5 text-3xl font-extrabold tracking-tight text-app-text">Archived items</Text>
-          <Text className="mt-1 text-xs leading-5 text-app-muted">
-            Reminder days stay saved here. Restore an item whenever it becomes relevant again.
-          </Text>
-
+          <Text accessibilityRole="header" className="text-3xl font-semibold tracking-tight text-app-text">Archived reminders</Text>
           {error ? (
             <Text selectable className="mt-6 rounded-2xl bg-app-danger-soft p-4 text-app-danger">
               {error.message}
@@ -161,14 +163,19 @@ export default function ArchivedItemsScreen() {
               style={{ backgroundColor: colors.primarySoft }}>
               <ArchiveRestore color={colors.primary} size={26} />
             </View>
-            <Text className="mt-4 text-xl font-bold text-app-text">Your archive is clear</Text>
+            <Text className="mt-4 text-xl font-bold text-app-text">No archived reminders</Text>
             <Text className="mt-2 text-center text-xs leading-5 text-app-muted">
-              Items you archive will appear here with their reminder-day settings intact.
+              Completed one-time reminders and reminders you archive will appear here.
             </Text>
           </Card>
         ) : null}
         renderItem={({ item }) => {
           const isActive = activeItemId === item.id;
+          const days = item.savedDays?.split(',').map(Number) ?? [];
+          const future = days.filter(day => reminderDateFor(item.targetDate, day, item.reminderTime).getTime() > now).length;
+          const alertSummary = future === 1 ? '1 future alert can be scheduled.'
+            : future > 1 ? `${future} future alerts can be scheduled.`
+            : days.length ? 'All saved alert times have passed.' : 'No alerts are saved.';
           return (
             <Card className="p-5" style={{ marginBottom: 14 }}>
               <View className="flex-row items-start justify-between">
@@ -186,33 +193,35 @@ export default function ArchivedItemsScreen() {
                     {item.name}
                   </Text>
                 </View>
-                <Pressable
-                  accessibilityLabel={`Permanently delete ${item.name}`}
-                  accessibilityRole="button"
-                  className="h-12 w-12 items-center justify-center rounded-xl active:opacity-70 disabled:opacity-40"
-                  accessibilityState={{ disabled: isActive, busy: isActive && activeAction === 'delete' }}
-                  disabled={isActive}
-                  onPress={() => confirmDelete(item.id, item.name)}
-                  style={{ backgroundColor: colors.dangerSoft }}>
-                  <Trash color={colors.danger} size={16} />
-                </Pressable>
               </View>
 
               <View
                 className="mt-4 rounded-2xl p-3"
                 style={{ backgroundColor: colors.surfaceInset }}>
                 <Text className="text-sm font-bold text-app-text">
-                  {formatDateForDisplay(item.targetDate)}
+                  Due {formatDateForDisplay(item.targetDate)} at {formatReminderTime(item.reminderTime)}
                 </Text>
-                <Text className="mt-0.5 text-xs text-app-muted">{item.reminderLabel}</Text>
+                <Text className="mt-0.5 text-xs text-app-muted">Restore keeps this due date. {alertSummary}</Text>
               </View>
 
               <View className="mt-4 flex-row gap-2.5">
                 <Pressable
                   accessibilityRole="button"
+                  className="min-h-12 flex-1 flex-row items-center justify-center rounded-2xl active:opacity-75 disabled:opacity-40"
+                  accessibilityState={{ disabled: activeItemId !== undefined, busy: isActive && activeAction === 'restore' }}
+                  disabled={activeItemId !== undefined}
+                  onPress={() => handleRestore(item.id)}
+                  style={{ backgroundColor: colors.primaryFill }}>
+                  <ArchiveRestore color={colors.onPrimary} size={16} />
+                  <Text className="ml-2 text-sm font-semibold" style={{ color: colors.onPrimary }}>
+                    {isActive && activeAction === 'restore' ? 'Restoring...' : 'Restore'}
+                  </Text>
+                </Pressable>
+                <Pressable
+                  accessibilityRole="button"
                   className="min-h-12 flex-1 flex-row items-center justify-center rounded-2xl border active:opacity-75 disabled:opacity-40"
-                  accessibilityState={{ disabled: isActive }}
-                  disabled={isActive}
+                  accessibilityState={{ disabled: activeItemId !== undefined }}
+                  disabled={activeItemId !== undefined}
                   onPress={() => {
                     router.push({ pathname: '/item/[id]', params: { id: String(item.id) } });
                   }}
@@ -221,16 +230,15 @@ export default function ArchivedItemsScreen() {
                   <Text className="ml-2 text-xs font-bold text-app-text">Details</Text>
                 </Pressable>
                 <Pressable
+                  accessibilityLabel={`Permanently delete ${item.name}`}
                   accessibilityRole="button"
-                  className="min-h-12 flex-1 flex-row items-center justify-center rounded-2xl active:opacity-75 disabled:opacity-40"
-                  accessibilityState={{ disabled: isActive, busy: isActive && activeAction === 'restore' }}
-                  disabled={isActive}
-                  onPress={() => handleRestore(item.id)}
-                  style={{ backgroundColor: colors.primarySoft }}>
-                  <ArchiveRestore color={colors.primary} size={16} />
-                  <Text className="ml-2 text-xs font-bold text-app-primary">
-                    {isActive && activeAction === 'restore' ? 'Restoring...' : 'Restore'}
-                  </Text>
+                  className="h-12 w-12 items-center justify-center rounded-xl active:opacity-70 disabled:opacity-40"
+                  accessibilityState={{ disabled: activeItemId !== undefined, busy: isActive && activeAction === 'delete' }}
+                  disabled={activeItemId !== undefined}
+                  onPress={() => confirmDelete(item.id, item.name)}
+                  style={{ backgroundColor: colors.dangerSoft, borderRadius: 24 }}
+                  >
+                  <Trash color={colors.danger} size={16} />
                 </Pressable>
               </View>
             </Card>

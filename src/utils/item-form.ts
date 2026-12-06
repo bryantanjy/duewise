@@ -70,7 +70,7 @@ function parseReminderDays(value: string) {
 export function validateItemForm(input: ItemFormInput): ItemFormValidation {
   const fieldErrors: ItemFormValidation['fieldErrors'] = {};
 
-  if (!input.name.trim()) fieldErrors.name = 'Enter an item name.';
+  if (!input.name.trim()) fieldErrors.name = 'Enter a reminder name.';
   if (input.categoryId === undefined) fieldErrors.category = 'Choose a category.';
   if (!parseStoredDate(input.targetDate)) {
     fieldErrors.targetDate = 'Choose a valid target date.';

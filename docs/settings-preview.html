@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Duewise · Settings preview</title>
+<style>
+:root{color-scheme:light;--desk:#dedfe5;--bg:#f5f5f7;--card:white;--ink:#18181b;--sub:#58585e;--accent:#454d77;--line:#dddde2}
+:root.dark{color-scheme:dark;--desk:#101013;--bg:#17171b;--card:#24242a;--ink:#f4f3f6;--sub:#bbb9c3;--accent:#c1c8f7;--line:#393940}
+*{box-sizing:border-box}body{margin:0;background:var(--desk);color:var(--ink);font:16px system-ui,sans-serif}main{max-width:430px;margin:24px auto;padding:28px 20px;background:var(--bg);border-radius:28px}h1{font-size:34px;letter-spacing:-1.2px;margin:0 0 24px}h2{font-size:15px;margin:24px 8px 8px;color:var(--sub)}section{background:var(--card);border-radius:18px;padding:0 16px}details+details{border-top:1px solid var(--line)}summary{cursor:pointer;padding:16px 0}p{color:var(--sub);line-height:1.5;margin:0;padding:0 0 16px}.modes{display:flex;padding:5px;gap:4px}button{font:inherit;color:inherit;flex:1;border:0;background:transparent;border-radius:13px;min-height:44px;cursor:pointer}button[aria-pressed=true]{background:var(--accent);color:var(--card)}@media(max-width:460px){main{margin:0 auto;min-height:100vh;border-radius:0}}
+</style>
+<main><h1>Settings</h1><h2>Appearance</h2><section class="modes" aria-label="Appearance"><button>System</button><button>Light</button><button>Dark</button></section>
+<h2>On this device</h2><section><details><summary>Notifications</summary><p>Manage reminder alerts in your phone’s notification settings.</p></details><details><summary>Home-screen widget</summary><p>Add Duewise to your Android home screen to see upcoming reminders.</p></details></section>
+<h2>Backup and sync</h2><section><details><summary>Cloud sync</summary><p>Sign in to sync your reminders across devices.</p></details><details><summary>Save a backup</summary><p>Choose a private folder for a copy of your reminders and attachments. Backup files are unencrypted.</p></details><details><summary>Restore from a backup</summary><p>Choose a backup file and review the reminders before adding them to this device.</p></details></section>
+<h2>Your data</h2><section><details><summary>Archived reminders</summary><p>Review completed reminders, restore them, or delete them permanently.</p></details><details><summary>Storage and privacy</summary><p>Reminders are stored on this phone. Cloud uploads start when you enable sync.</p></details></section></main>
+<script>
+const system=matchMedia('(prefers-color-scheme: dark)');
+let mode='System';
+function render(){document.documentElement.classList.toggle('dark',mode==='Dark'||(mode==='System'&&system.matches));for(const button of document.querySelectorAll('button'))button.setAttribute('aria-pressed',String(button.textContent===mode))}
+for(const button of document.querySelectorAll('button'))button.onclick=()=>{mode=button.textContent;render()};
+system.addEventListener('change',render);render();
+</script></html>

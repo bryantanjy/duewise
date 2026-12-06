@@ -11,11 +11,11 @@ export const SORT_OPTIONS = [
 export type ItemListStatus = typeof STATUS_FILTERS[number]['value'];
 export type ItemListSort = typeof SORT_OPTIONS[number]['value'];
 export type ItemListFilters = {
-  query: string; category: number | 'all'; status: ItemListStatus;
-  priority: 'all' | 'low' | 'normal' | 'high'; repeat: 'all' | 'repeating' | 'none'; sort: ItemListSort;
+  query: string; category: number[]; status: ItemListStatus[];
+  priority: string[]; repeat: string[]; sort: ItemListSort;
 };
 export const DEFAULT_ITEM_FILTERS: ItemListFilters = {
-  query: '', category: 'all', status: 'all', priority: 'all', repeat: 'all', sort: 'due',
+  query: '', category: [], status: [], priority: [], repeat: [], sort: 'due',
 };
 type ListItem = {
   id: number; categoryId: number | null; categoryName: string | null; name: string; notes: string | null;
@@ -34,15 +34,19 @@ export function selectItems<T extends ListItem>(items: T[], filters: ItemListFil
   const priorityRank: Record<string, number> = { high: 0, normal: 1, low: 2 };
   const todayDay = dayNumber(today);
   return items.filter((item) => {
-    if (filters.category !== 'all' && item.categoryId !== filters.category) return false;
-    if (filters.priority !== 'all' && item.importance !== filters.priority) return false;
-    if (filters.repeat === 'none' && item.repeatType !== 'none') return false;
-    if (filters.repeat === 'repeating' && item.repeatType === 'none') return false;
+    if (filters.category.length && (item.categoryId === null || !filters.category.includes(item.categoryId))) return false;
+    if (filters.priority.length && !filters.priority.includes(item.importance)) return false;
+    if (filters.repeat.length && !filters.repeat.includes(item.repeatType === 'none' ? 'none' : 'repeating')) return false;
     const days = dayNumber(item.targetDate) - todayDay;
-    if (filters.status === 'today' && days !== 0) return false;
-    if (filters.status === 'next30' && (days < 0 || days > 30)) return false;
-    if (filters.status === 'upcoming' && days < 0) return false;
-    if (filters.status === 'overdue' && days >= 0) return false;
+    if (filters.status.length && !filters.status.some(status => {
+      switch (status) {
+        case 'today': return days === 0;
+        case 'next30': return days >= 0 && days <= 30;
+        case 'upcoming': return days >= 0;
+        case 'overdue': return days < 0;
+        default: return true;
+      }
+    })) return false;
     const haystack = searchText(`${item.name} ${item.categoryName ?? ''} ${item.notes ?? ''}`);
     return terms.every((term) => haystack.includes(term));
   }).sort((left, right) => {

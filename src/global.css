@@ -2,22 +2,22 @@
 @import 'uniwind';
 
 /* Semantic utilities keep Uniwind and native controls on the same palette. */
-@utility bg-app-bg { background-color: light-dark(#F3F5FC, #10151D); }
-@utility bg-app-surface { background-color: light-dark(#FFFFFF, #1A212D); }
-@utility bg-app-text { background-color: light-dark(#182C49, #F1F4FF); }
-@utility bg-app-primary { background-color: light-dark(#4445BB, #625DDA); }
-@utility bg-app-primary-soft { background-color: light-dark(#E7E7FF, #2C3051); }
-@utility bg-app-danger-soft { background-color: light-dark(#F9E5E7, #57354F); }
+@utility bg-app-bg { background-color: light-dark(#F2F2F7, #0F0F12); }
+@utility bg-app-surface { background-color: light-dark(#FFFFFF, #1C1C21); }
+@utility bg-app-text { background-color: light-dark(#111116, #F5F5F7); }
+@utility bg-app-primary { background-color: light-dark(#5B3FD9, #7357EA); }
+@utility bg-app-primary-soft { background-color: light-dark(#EEEAFB, #352C59); }
+@utility bg-app-danger-soft { background-color: light-dark(#FDECEC, #552A2A); }
 @utility bg-app-warning-soft { background-color: light-dark(#F6EAD2, #574637); }
-@utility bg-app-success-soft { background-color: light-dark(#E2EEE5, #304E50); }
+@utility bg-app-success-soft { background-color: light-dark(#E6F4EA, #23442C); }
 
-@utility text-app-text { color: light-dark(#182C49, #F1F4FF); }
-@utility text-app-muted { color: light-dark(#55647E, #AAB7CE); }
-@utility text-app-primary { color: light-dark(#4445BB, #ACA6FF); }
-@utility text-app-danger { color: light-dark(#A12D46, #FFA7B6); }
+@utility text-app-text { color: light-dark(#111116, #F5F5F7); }
+@utility text-app-muted { color: light-dark(#63636B, #9898A3); }
+@utility text-app-primary { color: light-dark(#4A2FC2, #A794FF); }
+@utility text-app-danger { color: light-dark(#BD261B, #FF6961); }
 @utility text-app-warning { color: light-dark(#855717, #F0C78C); }
-@utility text-app-success { color: light-dark(#276C51, #A2DEC2); }
+@utility text-app-success { color: light-dark(#187333, #32D74B); }
 
-@utility border-app-border { border-color: light-dark(#DCE2F0, #354054); }
-@utility border-app-primary { border-color: light-dark(#4445BB, #ACA6FF); }
-@utility border-app-danger { border-color: light-dark(#A12D46, #FFA7B6); }
+@utility border-app-border { border-color: light-dark(#DDD3EA, #3A3A42); }
+@utility border-app-primary { border-color: light-dark(#4A2FC2, #A794FF); }
+@utility border-app-danger { border-color: light-dark(#BD261B, #FF6961); }

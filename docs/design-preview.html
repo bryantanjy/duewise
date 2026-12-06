@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Duewise · Design preferences</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#e7e5e1;color:#202022;font:16px system-ui,sans-serif}main{max-width:1200px;margin:auto;padding:28px 20px}header,nav,.row,footer{display:flex;align-items:center;justify-content:space-between;gap:10px}header{flex-wrap:wrap}button,select{font:inherit;cursor:pointer;padding:10px 14px;border:1px solid #9998;border-radius:12px;background:transparent;color:inherit;min-height:44px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,305px),1fr));gap:18px}article{--bg:#f5f5f7;--surface:#fff;--ink:#18181b;--sub:#58585e;--accent:#454d77;background:var(--bg);color:var(--ink);padding:22px;border-radius:30px;position:relative;overflow:hidden;min-height:495px}.paper{--bg:#f7f3eb;--surface:#fffaf1;--accent:#416452}.ink{--bg:#fafafa;--surface:#fafafa;--accent:#323236}.dark article{--bg:#17171b;--surface:#24242a;--ink:#f4f3f6;--sub:#bbb9c3;--accent:#c1c8f7}.dark .paper{--bg:#201f1b;--surface:#2c2b24;--accent:#b3d2b9}.dark .ink{--bg:#111213;--surface:#111213;--accent:#e3e3e6}.paper h2,.paper h3{font-family:Georgia,serif;font-weight:500}.ink h2{letter-spacing:-.065em}.ink .list{border-top:2px solid}.list{background:var(--surface);border-radius:16px;padding:0 14px}.paper .list,.ink .list{border-radius:0;padding:0;background:transparent}.row{padding:15px 0}.row+.row,footer{border-top:1px solid #8885}small,p{color:var(--sub)}small{display:block;margin-top:3px}h2{font-size:34px;margin:24px 0 8px}h3{font-size:17px;margin:20px 0 8px}footer{margin-top:24px;padding-top:14px;font-size:14px}.due{color:var(--accent);font-weight:650}.sheet{position:absolute;inset:auto 0 0;background:var(--surface);border-radius:24px 24px 0 0;padding:24px;box-shadow:0 -14px 48px #0003}.sheet label{display:flex;align-items:center;gap:10px;min-height:44px}.sheet input{accent-color:var(--accent)}.sheet button{width:100%;background:var(--accent);color:var(--bg)}@media(prefers-reduced-motion:no-preference){.sheet{animation:up .2s ease-out}@keyframes up{from{transform:translateY(24px);opacity:.5}}}
+</style><main><header><h1>Duewise design preferences</h1><label>Appearance <select id="mode"><option>Light</option><option>Dark</option></select></label></header><div class="grid"></div></main>
+<script>
+const directions=[['Slate','slate'],['Paper','paper'],['Monochrome','ink']];
+const reminders=[['Car insurance','Insurance','2 days overdue'],['Internet bill','Utilities','Tomorrow'],['Music plan','Subscriptions','Dec 8']];
+for(const [name,style] of directions){
+ const column=document.createElement('section');
+ column.innerHTML='<h2>'+name+'</h2><article class="'+style+'"><nav><small>FRIDAY, DEC 4</small><button class="open">Filter</button></nav><h2>Reminders</h2><div class="results"></div><footer>Recurring costs <strong>RM 48 / mo</strong></footer><div class="sheet" hidden><h3>Filter reminders</h3><p>Categories</p>'+reminders.map(([,category])=>'<label><input type="checkbox" checked>'+category+' (1)</label>').join('')+'<button class="apply">Show 3 reminders</button></div></article>';
+ document.querySelector('.grid').append(column);
+ const sheet=column.querySelector('.sheet'),open=column.querySelector('.open'),apply=column.querySelector('.apply'),boxes=[...sheet.querySelectorAll('input')];
+ function render(){
+  const groups=['Overdue','Upcoming'].map((group,i)=>{
+   const rows=reminders.filter((r,j)=>boxes[j].checked && (j===0)===(i===0));
+   return rows.length?'<h3>'+group+'</h3><div class="list">'+rows.map(([title,category,date])=>'<div class="row"><div><strong>'+title+'</strong><small>'+category+'</small></div><small class="due">'+date+'</small></div>').join('')+'</div>':'';
+  });column.querySelector('.results').innerHTML=groups.join('')||'<p>No matching reminders</p>';
+ }
+ open.onclick=()=>{sheet.hidden=false;boxes[0].focus()};sheet.onchange=()=>{const n=boxes.filter(b=>b.checked).length;apply.textContent='Show '+n+' reminder'+(n===1?'':'s')};apply.onclick=()=>{render();sheet.hidden=true;open.focus()};render();
+}
+document.querySelector('#mode').onchange=e=>document.body.classList.toggle('dark',e.target.value==='Dark');
+</script></html>

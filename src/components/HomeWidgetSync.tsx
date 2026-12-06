@@ -24,7 +24,7 @@ export default function HomeWidgetSync() {
     };
     refresh();
     const database = addDatabaseChangeListener((event) => {
-      if (event.tableName === 'items' && /life-reminder\.db$/.test(event.databaseFilePath)) refresh();
+      if ((event.tableName === 'items' || event.tableName === 'categories') && /life-reminder\.db$/.test(event.databaseFilePath)) refresh();
     });
     const app = AppState.addEventListener('change', (state) => { if (state === 'active') refresh(); });
     const timer = setInterval(() => {

@@ -4,6 +4,7 @@ import { Platform } from 'react-native';
 import { REMINDER_CATEGORY, SNOOZE_ACTION, SNOOZE_TOMORROW_ACTION, COMPLETE_ACTION } from '../utils/notification-actions';
 import type { ReminderDeviceStatus } from '../utils/reminder-status';
 import { reminderDateFor } from '../utils/reminder-time';
+import { reminderAccent, reminderDaysFrom, reminderNotificationBody, type ReminderNotificationContext } from '../utils/reminder-notification-copy';
 
 export const REMINDERS_CHANNEL_ID = 'duewise-reminders';
 
@@ -70,6 +71,7 @@ export async function scheduleTestNotification(
 }
 
 export type ItemReminderInput = {
+  context?: ReminderNotificationContext;
   daysBefore: number;
   itemId: number;
   itemName: string;
@@ -83,6 +85,7 @@ export async function scheduleItemReminder({
   itemName,
   targetDate,
   reminderTime = '09:00',
+  context,
 }: ItemReminderInput) {
   const reminderDate = reminderDateFor(targetDate, daysBefore, reminderTime);
 
@@ -105,7 +108,8 @@ export async function scheduleItemReminder({
     content: {
       categoryIdentifier: REMINDER_CATEGORY,
       title: `${itemName} ${timing}`,
-      body: `Due date: ${targetDate}`,
+      body: reminderNotificationBody(targetDate, daysBefore, context),
+      color: Platform.OS === 'android' ? reminderAccent : undefined,
       data: {
         itemId,
         type: 'item-reminder',
@@ -137,21 +141,23 @@ export const deviceNotificationAdapter: NotificationAdapter = {
 export async function registerReminderActions() {
   if (Platform.OS === 'web') return;
   await Notifications.setNotificationCategoryAsync(REMINDER_CATEGORY, [
-    { identifier: SNOOZE_ACTION, buttonTitle: 'Snooze 1 hour', options: { opensAppToForeground: true } },
+    { identifier: SNOOZE_ACTION, buttonTitle: 'Snooze 1h', options: { opensAppToForeground: true } },
     { identifier: SNOOZE_TOMORROW_ACTION, buttonTitle: 'Tomorrow', options: { opensAppToForeground: true } },
     { identifier: COMPLETE_ACTION, buttonTitle: 'Mark done', options: { opensAppToForeground: true } },
   ]);
 }
 
-export async function scheduleSnoozedReminder(input: { itemId: number; itemName: string; targetDate: string; requestId: string; scheduledFor?: Date }) {
+export async function scheduleSnoozedReminder(input: { itemId: number; itemName: string; targetDate: string; requestId: string; scheduledFor?: Date; context?: ReminderNotificationContext }) {
   if (!await requestNotificationPermission()) throw new Error('Enable notifications in Settings before snoozing.');
   const scheduledFor = input.scheduledFor ? new Date(input.scheduledFor) : new Date(Date.now() + 3600000);
   if (!Number.isFinite(scheduledFor.getTime()) || scheduledFor.getTime() <= Date.now()) throw new Error('Choose a snooze date and time in the future.');
   return Notifications.scheduleNotificationAsync({
     identifier: `duewise_snooze_${input.requestId}`,
     content: {
-      title: input.itemName,
-      body: 'Your snoozed reminder', sound: 'default', categoryIdentifier: REMINDER_CATEGORY,
+      title: `${input.itemName} (Snoozed)`,
+      body: reminderNotificationBody(input.targetDate, reminderDaysFrom(input.targetDate, scheduledFor), input.context, true),
+      color: Platform.OS === 'android' ? reminderAccent : undefined,
+      sound: 'default', categoryIdentifier: REMINDER_CATEGORY,
       data: { type: 'item-reminder', itemId: input.itemId, targetDate: input.targetDate, scheduledFor: scheduledFor.toISOString() },
     },
     trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: scheduledFor,

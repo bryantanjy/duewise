@@ -1,9 +1,11 @@
+import { nextFutureOccurrence } from '@/utils/recurrence';
+import { confirmSuccess } from '@/utils/haptics';
 import { useDialog } from '@/components/ui/Dialog';
 import { and, desc, eq } from 'drizzle-orm';
 import { useLiveQuery } from 'drizzle-orm/expo-sqlite';
 import { router, useLocalSearchParams } from 'expo-router';
 import ChevronLeft from 'lucide-react-native/icons/chevron-left';
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Platform, Share, Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import ItemDetailsContent, { type DetailAction } from '@/components/items/ItemDetailsContent';
@@ -38,6 +40,13 @@ export default function ItemDetailsScreen() {
   const [activeAction, setActiveAction] = useState<DetailAction>();
   const actionLock = useRef(false);
   const [feedback, setFeedback] = useState<string>();
+  const [completed, setCompleted] = useState(false);
+  const [showDone, setShowDone] = useState(false);
+  useEffect(() => {
+    if (!showDone) return;
+    const timeout = setTimeout(() => setShowDone(false), 850);
+    return () => clearTimeout(timeout);
+  }, [showDone]);
   const [checkVersion, setCheckVersion] = useState(0);
   const [showSnooze, setShowSnooze] = useState(false);
   const itemId = Number(id);
@@ -123,25 +132,38 @@ export default function ItemDetailsScreen() {
     setActiveAction(action);
     setActionError(undefined);
     setFeedback(undefined);
+    setCompleted(false);
+    setShowDone(false);
     try { await work(); }
     catch (error) { setActionError(error instanceof Error ? error.message : 'Unable to complete this action. Please try again.'); }
     finally { actionLock.current = false; setActiveAction(undefined); }
   }
 
-  const edit = (section?: 'schedule') => router.push({ pathname: '/item/new', params: { editId: String(item.id), ...(section ? { section } : {}) } });
+  const edit = (section?: 'schedule' | 'notes' | 'cost') => router.push({ pathname: '/item/new', params: { editId: String(item.id), ...(section ? { section } : {}) } });
   function handleComplete() {
     if (item.repeatType !== 'none') {
-      void runAction('complete', async () => {
+      let next: string;
+      try { next = nextFutureOccurrence(item.targetDate, item.repeatType, item.repeatInterval); }
+      catch { setActionError('Edit the repeat schedule before completing this reminder.'); return; }
+      showDialog('Mark this occurrence done?', `Next due ${formatDateForDisplay(next)}.`, [
+        { text: 'Cancel', style: 'cancel' }, { text: 'Mark done', onPress: () => { void runAction('complete', async () => {
         const result = await renewItem(item.id);
+        confirmSuccess();
         const renewedItem = db.select({ targetDate: items.targetDate }).from(items).where(eq(items.id, item.id)).get();
         setFeedback(`Completed.${renewedItem ? ` Next due ${formatDateForDisplay(renewedItem.targetDate)}.` : ''} ${result.scheduledReminderCount} ${result.scheduledReminderCount === 1 ? 'alert' : 'alerts'} scheduled.${result.skippedReminderCount ? ` ${result.skippedReminderCount} alert times were skipped. Check the notification status below.` : ''}`);
+        setCompleted(true);
+        setShowDone(true);
         setCheckVersion(value => value + 1);
-      });
+      }); } },
+      ]);
     } else {
       showDialog('Mark this reminder done?', 'It will move to the archive and its remaining alerts will be cancelled.', [
         { text: 'Cancel', style: 'cancel' }, { text: 'Mark done', onPress: () => { void runAction('complete', async () => {
           await completeItem(item.id, item.targetDate);
-          setFeedback('Completed. This reminder is now archived. You can restore it here if needed.');
+          confirmSuccess();
+          setFeedback('Completed and moved to the archive.');
+          setCompleted(true);
+          setShowDone(true);
           setCheckVersion(value => value + 1);
         }); } },
       ]);
@@ -209,12 +231,16 @@ export default function ItemDetailsScreen() {
             <ChevronLeft color={colors.textSecondary} size={20} strokeWidth={1.7} />
             <Text style={{ fontSize: 14, color: colors.textSecondary }}>Back</Text>
           </Pressable>
-          <Text style={{ fontSize: 12, color: colors.textSecondary }}>Reminder details</Text>
+          {
+            !item.archived && <Pressable accessibilityRole="button" disabled={Boolean(activeAction)} onPress={() => edit()} style={{ minHeight: 48, paddingHorizontal: 12, justifyContent: 'center' }}>
+              <Text style={{ color: colors.primary, fontSize: 16, fontWeight: '600' }}>Edit</Text>
+            </Pressable>
+          }
         </View>
         <ItemDetailsContent item={item} reminders={reminderRows} history={historyModels} deviceStatus={deviceStatus}
-          nextReminder={nextReminder} activeAction={activeAction} error={actionError} message={feedback ?? savedMessage}
+          nextReminder={nextReminder} activeAction={activeAction} error={actionError} message={feedback ?? savedMessage} completed={completed} showDone={showDone}
           onDuplicate={() => router.push({ pathname: '/item/new', params: { copyId: String(item.id) } })}
-          onComplete={handleComplete} onRestore={handleRestore} onEdit={() => edit()} onReschedule={() => edit('schedule')}
+          onComplete={handleComplete} onRestore={handleRestore} onReschedule={() => edit('schedule')} onEdit={edit}
           onShare={handleShare}
           onCalendarExport={handleCalendarExport}
           attachmentContent={<AttachmentSection itemId={item.id} />}

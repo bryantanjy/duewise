@@ -2,7 +2,7 @@
   "expo": {
     "name": "Duewise",
     "slug": "life-reminder",
-    "version": "1.9.3",
+    "version": "1.10.0",
     "orientation": "portrait",
     "backgroundColor": "#F3F5FC",
     "icon": "./assets/images/icon.png",
@@ -65,7 +65,7 @@
       [
         "expo-notifications",
         {
-          "color": "#3B3468",
+          "color": "#5B3FD9",
           "defaultChannel": "duewise-reminders"
         }
       ],
@@ -77,11 +77,11 @@
             {
               "name": "DuewiseUpcoming",
               "label": "Duewise",
-              "description": "Upcoming reminders and overdue count",
-              "minWidth": "250dp",
-              "minHeight": "180dp",
+              "description": "Urgent reminders, recurring costs, and upcoming dates",
+              "minWidth": "110dp",
+              "minHeight": "110dp",
               "targetCellWidth": 4,
-              "targetCellHeight": 3,
+              "targetCellHeight": 2,
               "resizeMode": "horizontal|vertical",
               "widgetCategory": "home_screen|not_keyguard",
               "updatePeriodMillis": 1800000
@@ -98,7 +98,7 @@
             {
               "name": "DuewiseUpcoming",
               "displayName": "Duewise",
-              "description": "Upcoming reminders and overdue count",
+              "description": "Urgent reminders, recurring costs, and upcoming dates",
               "ios": {
                 "supportedFamilies": [
                   "systemSmall",
@@ -124,7 +124,8 @@
         {
           "configureAndroidBackup": false
         }
-      ]
+      ],
+      "expo-sharing"
     ],
     "experiments": {
       "typedRoutes": true,

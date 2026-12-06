@@ -72,7 +72,7 @@ test('invalid form input reports errors beside each affected field', () => {
     {
       fieldErrors: {
         category: 'Choose a category.',
-        name: 'Enter an item name.',
+        name: 'Enter a reminder name.',
         reminderDays: 'Use whole numbers separated by commas.',
         targetDate: 'Choose a valid target date.',
       },

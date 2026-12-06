@@ -1,3 +1,6 @@
+import { tickSelection } from '@/utils/haptics';
+import AnimatedCheckmark from '@/components/ui/AnimatedCheckmark';
+import DraggablePanel from '@/components/ui/DraggablePanel';
 import { useState } from 'react';
 import { Keyboard, Modal, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -20,20 +23,19 @@ export default function ItemListControls({ filters, onChange, resultCount, total
   const insets = useSafeAreaInsets();
   const reducedMotion = useReducedMotion();
   const [sheet, setSheet] = useState<'filters' | 'sort'>();
-  const selectedCategory = categories.find((category) => category.id === filters.category);
   const activeFilters = [
-    filters.category !== 'all' ? { key: 'category' as const, label: selectedCategory?.name ?? 'Category' } : undefined,
-    filters.status !== 'all' ? { key: 'status' as const, label: STATUS_FILTERS.find((option) => option.value === filters.status)?.label ?? 'Date' } : undefined,
-    filters.priority !== 'all' ? { key: 'priority' as const, label: `${filters.priority.charAt(0).toUpperCase()}${filters.priority.slice(1)} priority` } : undefined,
-    filters.repeat !== 'all' ? { key: 'repeat' as const, label: filters.repeat === 'none' ? 'One-time' : 'Repeating' } : undefined,
-  ].filter((value) => value !== undefined);
+    ...filters.category.map(value => ({ key: 'category' as const, value, label: categories.find(c => c.id === value)?.name ?? 'Category' })),
+    ...filters.status.map(value => ({ key: 'status' as const, value, label: STATUS_FILTERS.find(s => s.value === value)?.label ?? 'Date' })),
+    ...filters.priority.map(value => ({ key: 'priority' as const, value, label: value + ' priority' })),
+    ...filters.repeat.map(value => ({ key: 'repeat' as const, value, label: value === 'none' ? 'One-time' : 'Repeating' })),
+  ];
   const sortLabel = SORT_OPTIONS.find((option) => option.value === filters.sort)?.label;
   const countLabel = resultCount === totalCount ? `${totalCount} ${totalCount === 1 ? 'reminder' : 'reminders'}` : `${resultCount} of ${totalCount} reminders`;
   const openSheet = (next: 'filters' | 'sort') => { Keyboard.dismiss(); setSheet(next); };
 
   return <View>
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-      <View style={{ flex: 1, minWidth: 0, minHeight: 50, flexDirection: 'row', alignItems: 'center', borderRadius: 14, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, paddingLeft: 14 }}>
+      <View style={{ flex: 1, minWidth: 0, minHeight: 50, flexDirection: 'row', alignItems: 'center', borderRadius: 14, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surfaceInset, paddingLeft: 14 }}>
         <Search size={17} color={colors.textSecondary} strokeWidth={1.7} />
         <TextInput accessibilityLabel="Search items by name, category, or notes" placeholder="Search reminders"
           placeholderTextColor={colors.textSecondary} value={filters.query} autoCapitalize="none" autoCorrect={false} returnKeyType="search"
@@ -53,8 +55,8 @@ export default function ItemListControls({ filters, onChange, resultCount, total
     </View>
 
     {activeFilters.length ? <View style={{ marginTop: 10, flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
-      {activeFilters.map((filter) => <Pressable key={filter.key} accessibilityRole="button" accessibilityLabel={`Remove ${filter.label} filter`}
-        onPress={() => onChange({ ...filters, [filter.key]: 'all' })}
+      {activeFilters.map((filter) => <Pressable key={filter.key + '-' + filter.value} accessibilityRole="button" accessibilityLabel={`Remove ${filter.label} filter`}
+        onPress={() => onChange({ ...filters, [filter.key]: filters[filter.key].filter(value => value !== filter.value) })}
         style={({ pressed }) => ({ minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 10, borderRadius: 12, backgroundColor: colors.primarySoft, opacity: pressed ? 0.65 : 1 })}>
         <Text style={{ fontSize: 12, lineHeight: 19, color: colors.primary }}>{filter.label}</Text><X size={13} color={colors.primary} />
       </Pressable>)}
@@ -68,11 +70,12 @@ export default function ItemListControls({ filters, onChange, resultCount, total
       </Pressable>
     </View>
 
-    <Modal visible={Boolean(sheet)} transparent animationType={reducedMotion ? 'none' : 'slide'} onRequestClose={() => setSheet(undefined)}>
+    {sheet ? <Modal visible transparent statusBarTranslucent navigationBarTranslucent animationType={reducedMotion ? 'none' : 'fade'} onRequestClose={() => setSheet(undefined)}>
       <View style={{ flex: 1, justifyContent: 'flex-end', paddingTop: insets.top + 20 }}>
         <Pressable accessibilityRole="button" accessibilityLabel="Close filters and sorting" onPress={() => setSheet(undefined)}
-          style={{ position: 'absolute', inset: 0, backgroundColor: colors.shadow, opacity: 0.65 }} />
-        <View accessibilityViewIsModal style={{ maxHeight: '100%', backgroundColor: colors.surfaceRaised, borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingBottom: Math.max(insets.bottom, 16) }}>
+          style={{ position: 'absolute', inset: 0, backgroundColor: 'rgba(0,0,0,0.45)' }} />
+        <View pointerEvents="none" style={{ position: 'absolute', bottom: 0, left: 0, right: 0, height: insets.bottom, backgroundColor: colors.surfaceRaised }} />
+        <DraggablePanel onDismiss={() => setSheet(undefined)} accessibilityViewIsModal style={{ maxHeight: '100%', backgroundColor: colors.surfaceRaised, borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingBottom: Math.max(insets.bottom, 16) }}>
           <View style={{ paddingLeft: 22, paddingRight: 12, paddingTop: 10, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
             <Text accessibilityRole="header" style={{ fontSize: 19, lineHeight: 27, fontWeight: '600', color: colors.text }}>{sheet === 'sort' ? 'Sort reminders' : 'Filter reminders'}</Text>
             <Pressable accessibilityRole="button" accessibilityLabel="Close filters and sorting" onPress={() => setSheet(undefined)}
@@ -90,7 +93,7 @@ export default function ItemListControls({ filters, onChange, resultCount, total
             </View> : <View>
               <Choices title="Date" value={filters.status} options={STATUS_FILTERS.map((option) => ({ ...option, label: option.value === 'all' ? 'Any date' : option.label }))}
                 onSelect={(status) => onChange({ ...filters, status })} />
-              <Choices<number | 'all'> title="Category" value={filters.category} options={[
+              <Choices<number> grid title="Category" value={filters.category} options={[
                 { value: 'all', label: 'All categories' }, ...categories.map((category) => ({ value: category.id, label: `${category.name} (${category.count})` })),
               ]} onSelect={(category) => onChange({ ...filters, category })} />
               <Choices title="Priority" value={filters.priority} options={[
@@ -103,31 +106,41 @@ export default function ItemListControls({ filters, onChange, resultCount, total
           </ScrollView>
           {sheet === 'filters' ? <View style={{ paddingHorizontal: 22, paddingTop: 12, borderTopWidth: 1, borderTopColor: colors.border }}>
             <Pressable accessibilityRole="button" onPress={() => setSheet(undefined)} style={({ pressed }) => ({ minHeight: 52, padding: 13, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.primaryFill, opacity: pressed ? 0.85 : 1 })}>
-              <Text style={{ fontSize: 15, lineHeight: 23, fontWeight: '600', color: colors.onPrimary }}>Show {resultCount} {resultCount === 1 ? 'reminder' : 'reminders'}</Text>
+              <Text style={{ alignSelf: 'stretch', textAlign: 'center', fontSize: 15, lineHeight: 23, fontWeight: '600', color: colors.onPrimary }}>{`Show ${resultCount} ${resultCount === 1 ? 'reminder' : 'reminders'}`}</Text>
             </Pressable>
             <Pressable accessibilityRole="button" onPress={() => onChange({ ...DEFAULT_ITEM_FILTERS })} style={{ minHeight: 48, alignItems: 'center', justifyContent: 'center' }}>
               <Text style={{ fontSize: 13, color: colors.primary }}>Reset search & filters</Text>
             </Pressable>
           </View> : null}
-        </View>
+        </DraggablePanel>
       </View>
-    </Modal>
+    </Modal> : null}
   </View>;
 }
 
-function Choices<T extends string | number>({ title, value, options, onSelect }: {
-  title: string; value: T; options: readonly { value: T; label: string }[]; onSelect: (value: T) => void;
+function Choices<T extends string | number>({ title, value, options, onSelect, grid }: {
+  title: string; value: T[]; options: readonly { value: T | 'all'; label: string }[]; onSelect: (value: T[]) => void; grid?: boolean;
 }) {
   const colors = useTheme();
   return <View style={{ marginTop: 18 }}>
     <Text accessibilityRole="header" style={{ marginBottom: 8, fontSize: 13, lineHeight: 20, fontWeight: '500', color: colors.textSecondary }}>{title}</Text>
-    <View accessibilityRole="radiogroup" accessibilityLabel={title} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-      {options.map((option) => <Pressable key={option.value} accessibilityRole="radio" accessibilityState={{ checked: value === option.value }}
-        onPress={() => onSelect(option.value)} style={({ pressed }) => ({ minHeight: 48, paddingHorizontal: 12, paddingVertical: 10, justifyContent: 'center', borderRadius: 12, borderWidth: 1,
-          borderColor: value === option.value ? colors.primary : colors.border,
-          backgroundColor: value === option.value ? colors.primarySoft : pressed ? colors.surfaceInset : colors.surface })}>
-        <Text style={{ fontSize: 13, lineHeight: 20, color: value === option.value ? colors.primary : colors.text }}>{option.label}</Text>
-      </Pressable>)}
+    <View accessibilityLabel={title} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+      {options.map(option => {
+        const choice = option.value;
+        const checked = choice === 'all' ? value.length === 0 : value.includes(choice);
+        const toggle = () => { tickSelection(); onSelect(choice === 'all' ? [] : checked ? value.filter(v => v !== choice) : [...value, choice]); };
+        return <Pressable key={option.value} accessibilityRole="checkbox" accessibilityState={{ checked: checked }}
+        onPress={toggle} style={({ pressed }) => ({ minHeight: 48, paddingHorizontal: 16, paddingVertical: 10,
+          flexDirection: 'row', gap: 12, alignItems: 'center', width: grid ? '48%' : undefined, maxWidth: '100%', borderRadius: 12,
+          borderWidth: 1, borderColor: checked ? colors.primary : colors.cardBorder, backgroundColor: checked ? colors.primarySoft : colors.surfaceInset,
+          opacity: pressed ? 0.65 : 1 })}>
+        <View style={{ width: 22, height: 22, borderRadius: 7, alignItems: 'center', justifyContent: 'center',
+          borderWidth: 1, borderColor: checked ? colors.primaryFill : colors.textSecondary,
+          backgroundColor: checked ? colors.primaryFill : colors.surface }}>
+          <AnimatedCheckmark checked={checked} color={colors.onPrimary} />
+        </View>
+        <Text style={{ flexShrink: 1, fontSize: 14, color: checked ? colors.primary : colors.text }}>{option.label}</Text>
+      </Pressable>; })}
     </View>
   </View>;
 }

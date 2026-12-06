@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Duewise · Restore review preview</title>
+<style>
+*{box-sizing:border-box}body{--desk:#dedfe5;--bg:#f5f5f7;--panel:#fff;--ink:#18181b;--sub:#58585e;--line:#dddde2;--accent:#454d77;margin:0;background:var(--desk);color:var(--ink);font:16px system-ui,sans-serif}
+body.dark{--desk:#101013;--bg:#17171b;--panel:#24242a;--ink:#f4f3f6;--sub:#bbb9c3;--line:#393940;--accent:#c1c8f7;color-scheme:dark}
+main{width:min(100%,440px);margin:24px auto}header,.row{display:flex;align-items:center;justify-content:space-between;gap:10px}header{padding:0 8px 12px}button,select{font:inherit;color:var(--accent);background:transparent;border:0;min-height:44px;cursor:pointer}article{background:var(--bg);padding:26px 20px;border-radius:28px}h1{margin:0 0 22px;font-size:32px;letter-spacing:-1px}h2{font-size:21px;margin:20px 0 8px}.group{background:var(--panel);border-radius:18px;padding:0 16px}.file{padding:16px;overflow-wrap:anywhere}.file small{display:block;margin-top:6px}.row,summary{min-height:50px;padding:14px 0}.row+.row,details{border-top:1px solid var(--line)}.row strong{font-variant-numeric:tabular-nums}summary{cursor:pointer;color:var(--accent)}ul{padding:0 0 12px 22px;margin:0}li{padding-block:4px}small,p{color:var(--sub);line-height:1.5}.actions{display:grid;gap:4px;margin-top:24px}.primary{background:var(--accent);color:var(--panel);border-radius:15px;font-weight:600;min-height:50px}@media(max-width:480px){main{margin:0 auto}article{min-height:90vh}header{padding-top:4px}}
+</style>
+<main><header aria-label="Prototype controls"><select id="scenario" aria-label="Backup example"><option>Mixed backup</option><option>All duplicates</option></select><button id="theme">Dark appearance</button></header>
+<article><h1 id="title">Review backup</h1><div class="group file"><strong>duewise-2026-12-04.json</strong><small>Created 4 Dec 2026 at 9:15 AM</small></div>
+<section id="review"><h2 id="headline"></h2><div class="group"><div class="row">Active to add<strong id="active"></strong></div><div class="row">Archived to add<strong id="archived"></strong></div><div class="row">Duplicates to skip<strong id="duplicates"></strong></div><details id="list"><summary>View reminders to add</summary><ul id="names"></ul></details></div>
+<p id="note"></p><div class="actions"><button class="primary" id="apply"></button><button id="cancel">Cancel</button></div></section>
+<section id="result" hidden><h2 id="outcome" aria-live="polite"></h2><p id="detail"></p><div class="actions"><button class="primary" id="again">Review again</button></div></section></article></main>
+<script>
+const el=id=>document.getElementById(id);
+const rows=[['Car insurance',false],['Passport renewal',false],['Music subscription',false],['Internet bill',false],['Dental appointment',false],['Library returns',false],['Old gym membership',true],['Expired travel insurance',true]];
+function render(){
+  const additions=el('scenario').selectedIndex===0?rows:[];
+  const archived=additions.filter(([,archived])=>archived).length;
+  el('review').hidden=false;el('result').hidden=true;el('title').textContent='Review backup';
+  el('active').textContent=additions.length-archived;el('archived').textContent=archived;el('duplicates').textContent=11-additions.length;
+  el('headline').textContent=additions.length?'Ready to restore':'Everything is already here';
+  el('note').textContent=additions.length?'Your existing reminders stay on this phone. Archived reminders stay archived.':'All 11 reminders already exist on this phone.';
+  el('list').open=false;el('list').hidden=!additions.length;el('names').replaceChildren();
+  for(const [name,archived] of additions){const li=document.createElement('li');li.textContent=name+(archived?' · Archived':'');el('names').append(li)}
+  el('cancel').hidden=!additions.length;el('apply').textContent=additions.length?'Restore '+additions.length+' reminders':'Done';
+  el('apply').onclick=()=>finish(additions.length?'8 reminders restored':'Review complete',additions.length?'6 active and 2 archived reminders added. 3 duplicates skipped.':'No reminders were added.');
+}
+function finish(title,detail){el('review').hidden=true;el('result').hidden=false;el('title').textContent='Backup and restore';el('outcome').textContent=title;el('detail').textContent=detail;el('again').focus()}
+el('cancel').onclick=()=>finish('Restore cancelled','No reminders were added.');el('again').onclick=render;el('scenario').onchange=render;
+el('theme').onclick=()=>el('theme').textContent=document.body.classList.toggle('dark')?'Light appearance':'Dark appearance';render();
+</script></html>

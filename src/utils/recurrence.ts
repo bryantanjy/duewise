@@ -8,7 +8,7 @@ export const REPEAT_OPTIONS = [
 export type RepeatType = typeof REPEAT_OPTIONS[number]['value'];
 
 export function repeatLabel(type: string, interval = 1) {
-  return type === 'custom' ? `Every ${interval} days` : REPEAT_OPTIONS.find((option) => option.value === type)?.label ?? 'Never';
+  return type === 'custom' ? `Every ${interval} ${interval === 1 ? 'day' : 'days'}` : REPEAT_OPTIONS.find((option) => option.value === type)?.label ?? 'Never';
 }
 
 export function nextOccurrence(value: string, type: string, interval = 1) {

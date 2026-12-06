@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Duewise notification preview</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 24px 16px; background: #15131b; color: #f4effa; font: 16px system-ui, sans-serif; }
+  main { max-width: 430px; margin: auto; }
+  h1 { font-size: 26px; }
+  h2 { font-size: 16px; margin: 28px 0 10px; }
+  p { color: #c8bece; line-height: 1.5; }
+  details { background: #292631; border: 1px solid #45404c; border-radius: 22px; padding: 16px; }
+  summary { cursor: pointer; }
+  summary::marker { color: #c3afff; }
+  .app { color: #d0c6dc; font-size: 13px; }
+  .app img { width: 20px; height: 20px; border-radius: 5px; vertical-align: middle; margin-right: 6px; }
+  strong, .body { display: block; margin-top: 6px; }
+  .body { color: #ded7e5; }
+  .actions { display: flex; flex-wrap: wrap; gap: 14px; color: #d5c7ff; font-weight: 600; font-size: 13px; padding-top: 14px; }
+</style>
+<main>
+  <h1>Duewise notifications</h1>
+  <p>Android-style preview using sample data. Tap a card to show or hide its actions.</p>
+  <h2>Before the due date</h2>
+  <details open>
+    <summary><span class="app"><img src="../assets/images/icon.png" alt="">Duewise</span>
+      <strong>Insurance renewal is due in 7 days</strong><span class="body">Sat, 2 Jan 2027 · MYR 50.00 (Yearly)</span>
+    </summary>
+    <div class="actions"><span>Snooze 1h</span><span>Tomorrow</span><span>Mark done</span></div>
+  </details>
+  <h2>On the due date</h2>
+  <details>
+    <summary><span class="app"><img src="../assets/images/icon.png" alt="">Duewise</span>
+      <strong>Insurance renewal is due today</strong><span class="body">Document · MYR 50.00 (Yearly)</span>
+    </summary>
+    <div class="actions"><span>Snooze 1h</span><span>Tomorrow</span><span>Mark done</span></div>
+  </details>
+  <h2>After snoozing</h2>
+  <details>
+    <summary><span class="app"><img src="../assets/images/icon.png" alt="">Duewise</span>
+      <strong>Insurance renewal (Snoozed)</strong><span class="body">Due in 7 days · Sat, 2 Jan 2027</span>
+    </summary>
+    <div class="actions"><span>Snooze 1h</span><span>Tomorrow</span><span>Mark done</span></div>
+  </details>
+</main>
+</html>

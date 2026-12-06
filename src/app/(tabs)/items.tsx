@@ -1,10 +1,15 @@
+import SpringPressable from '@/components/ui/SpringPressable';
+import { BlurTargetView } from 'expo-blur';
+import CompactScrollTitle from '@/components/ui/CompactScrollTitle';
+import Animated, { LinearTransition, ReduceMotion, useAnimatedScrollHandler, useSharedValue } from 'react-native-reanimated';
+import TabBlurTarget, { useTabBarHeight } from '@/components/ui/TabBlurTarget';
 import { eq } from 'drizzle-orm';
 import { useLiveQuery } from 'drizzle-orm/expo-sqlite';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import Inbox from 'lucide-react-native/icons/inbox';
 import Plus from 'lucide-react-native/icons/plus';
-import { useCallback, useMemo, useState } from 'react';
-import { ActivityIndicator, AppState, FlatList, Pressable, Text, View } from 'react-native';
+import { useCallback, useRef, useMemo, useState } from 'react';
+import { ActivityIndicator, AppState, Pressable, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import ItemListControls from '@/components/items/ItemListControls';
 import HomeReminderRow from '@/components/items/HomeReminderRow';
@@ -37,8 +42,14 @@ const activeItemsQuery = db
 const categoriesListQuery = db.select().from(categories).orderBy(categories.id);
 
 
+const reflow = LinearTransition.springify().damping(24).reduceMotion(ReduceMotion.System);
+
 export default function ItemsScreen() {
   const colors = useTheme();
+  const blurTarget = useRef<View>(null);
+  const offset = useSharedValue(0);
+  const onScroll = useAnimatedScrollHandler(event => { offset.set(event.contentOffset.y); });
+  const tabBarHeight = useTabBarHeight();
   const { data: allItems, error, updatedAt } = useLiveQuery(activeItemsQuery);
   const { data: categoryList } = useLiveQuery(categoriesListQuery);
 
@@ -46,7 +57,7 @@ export default function ItemsScreen() {
   const { status } = useLocalSearchParams<{ status?: string }>();
   useFocusEffect(useCallback(() => {
     if (!status || !STATUS_FILTERS.some((option) => option.value === status)) return;
-    setFilters({ ...DEFAULT_ITEM_FILTERS, status: status as ItemListStatus });
+    setFilters({ ...DEFAULT_ITEM_FILTERS, status: status === 'all' ? [] : [status as ItemListStatus] });
     router.setParams({ status: undefined });
   }, [status]));
   const [today, setToday] = useState(() => toDateInput(new Date()));
@@ -58,13 +69,13 @@ export default function ItemsScreen() {
     return () => { clearInterval(timer); listener.remove(); };
   }, []));
   const filteredItems = useMemo(() => selectItems(allItems, filters, today), [allItems, filters, today]);
-  const categoryMatches = useMemo(() => selectItems(allItems, { ...filters, category: 'all' }, today), [allItems, filters, today]);
+  const categoryMatches = useMemo(() => selectItems(allItems, { ...filters, category: [] }, today), [allItems, filters, today]);
   const filterCategories = categoryList.map((category) => ({ id: category.id, name: category.name,
     count: categoryMatches.filter((item) => item.categoryId === category.id).length }));
   const loading = !updatedAt && !error;
   const addItem = () => router.push('/item/new');
   const empty = error ? null : <View style={{ width: '100%', maxWidth: 640, alignSelf: 'center', borderWidth: 1,
-    borderColor: colors.border, borderRadius: 16, padding: 24, backgroundColor: colors.surface }}>
+    borderColor: colors.cardBorder, borderRadius: 16, padding: 24, backgroundColor: colors.surface }}>
     {loading ? <View style={{ alignItems: 'center', paddingVertical: 24 }}><ActivityIndicator color={colors.primary} />
       <Text style={{ fontSize: 13, lineHeight: 21, color: colors.textSecondary, marginTop: 12 }}>Loading reminders...</Text>
     </View> : <View>
@@ -81,30 +92,32 @@ export default function ItemsScreen() {
     </View>}
   </View>;
 
-  return <SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: colors.homeBackground }}>
-    <View style={{ paddingHorizontal: 22, paddingTop: 16, width: '100%', maxWidth: 684, alignSelf: 'center' }}>
+  return <TabBlurTarget><SafeAreaView edges={['top']} style={{ flex: 1, backgroundColor: colors.homeBackground }}>
+    <View style={{ flex: 1 }}>
+    <BlurTargetView ref={blurTarget} style={{ flex: 1 }}><Animated.FlatList itemLayoutAnimation={reflow} onScroll={onScroll} scrollEventThrottle={16}
+      ListHeaderComponent={<View style={{ paddingTop: 16, width: '100%', maxWidth: 684, alignSelf: 'center' }}>
       <View style={{ marginBottom: 20, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 16 }}>
         <Text accessibilityRole="header" style={{ flex: 1, fontSize: 26, lineHeight: 34, fontWeight: '600', letterSpacing: -0.65, color: colors.text }}>Your reminders</Text>
-        <Pressable accessibilityRole="button" accessibilityLabel="Add new reminder" onPress={addItem}
+        <SpringPressable scale={0.96} accessibilityRole="button" accessibilityLabel="Add new reminder" onPress={addItem}
           style={({ pressed }) => ({ width: 48, height: 48, borderRadius: 24, backgroundColor: colors.primaryFill,
             alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.8 : 1 })}>
           <Plus color={colors.onPrimary} size={21} strokeWidth={1.8} />
-        </Pressable>
+        </SpringPressable>
       </View>
       {error ? <Text accessibilityRole="alert" style={{ marginBottom: 16, padding: 14, borderRadius: 12, fontSize: 13, lineHeight: 21, color: colors.danger, backgroundColor: colors.dangerSoft }}>Unable to load reminders. Leave this screen and try again.</Text> : null}
       <ItemListControls filters={filters} onChange={setFilters} resultCount={filteredItems.length}
         totalCount={allItems.length} categories={filterCategories} isLoading={loading} />
-    </View>
-    <FlatList data={filteredItems} keyExtractor={(item) => String(item.id)}
-      style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 22, paddingBottom: 28, paddingTop: 6 }}
+    </View>} data={filteredItems} keyExtractor={(item) => String(item.id)}
+      style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: 22, paddingBottom: 28 + tabBarHeight, paddingTop: 6 }}
       keyboardDismissMode="on-drag" keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}
       ListEmptyComponent={empty} initialNumToRender={10}
       renderItem={({ item, index }) => <View style={{ width: '100%', maxWidth: 640, alignSelf: 'center', overflow: 'hidden',
-        borderColor: colors.border, borderLeftWidth: 1, borderRightWidth: 1, borderTopWidth: index === 0 ? 1 : 0,
+        borderColor: colors.cardBorder, borderLeftWidth: 1, borderRightWidth: 1, borderTopWidth: index === 0 ? 1 : 0,
         borderBottomWidth: index === filteredItems.length - 1 ? 1 : 0,
         borderTopLeftRadius: index === 0 ? 16 : 0, borderTopRightRadius: index === 0 ? 16 : 0,
         borderBottomLeftRadius: index === filteredItems.length - 1 ? 16 : 0, borderBottomRightRadius: index === filteredItems.length - 1 ? 16 : 0 }}>
         <HomeReminderRow item={item} showDivider={index > 0} onPress={() => router.push({ pathname: '/item/[id]', params: { id: String(item.id) } })} />
-      </View>} />
-  </SafeAreaView>;
+      </View>} /></BlurTargetView>
+    <CompactScrollTitle title="Your reminders" offset={offset} blurTarget={blurTarget} /></View>
+  </SafeAreaView></TabBlurTarget>;
 }

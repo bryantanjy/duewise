@@ -184,9 +184,18 @@ function RootLayoutContent() {
     <StatusBar style={resolvedTheme === 'dark' ? 'light' : 'dark'} />
     <Stack screenOptions={{
       headerShown: false,
-      animation: reducedMotion ? 'none' : Platform.OS === 'android' ? 'fade' : 'default',
+      animation: reducedMotion ? 'none' : Platform.OS === 'android' ? 'ios_from_right' : 'default',
+      animationDuration: 260,
+      gestureEnabled: Platform.OS === 'ios',
       contentStyle: { backgroundColor: colors.homeBackground },
-    }} />
+    }}>
+      <Stack.Screen name="(tabs)" options={{ animation: 'none' }} />
+      <Stack.Screen name="item/new" options={{
+        presentation: 'modal',
+        animation: reducedMotion ? 'none' : 'slide_from_bottom',
+        gestureDirection: 'vertical',
+      }} />
+    </Stack>
   </ThemeProvider>;
 }
 

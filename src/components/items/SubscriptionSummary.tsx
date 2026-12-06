@@ -1,27 +1,37 @@
+import SpringPressable from '@/components/ui/SpringPressable';
 import { eq } from 'drizzle-orm';
 import { useLiveQuery } from 'drizzle-orm/expo-sqlite';
 import { router } from 'expo-router';
-import { Pressable, Text, View } from 'react-native';
+import { Text } from 'react-native';
 import { db } from '@/db';
 import { items } from '@/db/schema';
 import { useTheme } from '@/hooks/use-theme';
 import { formatCost, recurringCosts } from '@/utils/subscription-cost';
+import { useEasedNumber } from '@/hooks/use-eased-number';
 
 const query = db.select({ costMinor: items.costMinor, costCurrency: items.costCurrency, repeatType: items.repeatType, repeatInterval: items.repeatInterval, archived: items.archived }).from(items).where(eq(items.archived, false));
 export default function SubscriptionSummary() {
   const colors = useTheme();
-  const { data, error } = useLiveQuery(query);
+  const { data, error, updatedAt } = useLiveQuery(query);
   const totals = recurringCosts(data);
-  if (error) return <Text style={{ marginTop: 16, color: colors.danger }}>Unable to load recurring costs.</Text>;
+  const summary = error ? 'Unavailable' : !updatedAt ? 'Loading...' : totals.length === 1
+    ? `${formatCost(totals[0].monthly, totals[0].currency)} / mo`
+    : totals.length > 1 ? 'View currencies' : 'No recurring costs';
+  return <SpringPressable accessibilityRole="button" accessibilityLabel={`Monthly spend, ${summary}`}
+    accessibilityHint="Opens the cost breakdown" onPress={() => router.push('/costs')}
+    style={{ flex: 1, minHeight: 86, padding: 12, borderRadius: 16, backgroundColor: colors.surface, justifyContent: 'center',
+      borderWidth: 1, borderColor: colors.cardBorder }}>
+    <Text style={{ fontSize: 12, color: colors.textSecondary }}>Monthly spend</Text>
+    {!error && updatedAt && totals.length === 1
+      ? <MonthlyAmount key={totals[0].currency} amount={totals[0].monthly} currency={totals[0].currency} />
+      : <Text style={{ marginTop: 7, color: colors.primary, fontWeight: '600' }}>{summary}</Text>}
+  </SpringPressable>;
+}
 
-  return <View style={{ marginTop: 16, padding: 18, borderRadius: 20, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface }}>
-    <Text accessibilityRole="header" style={{ fontSize: 17, fontWeight: '600', color: colors.text }}>Recurring costs</Text>
-    {totals.map(total => <View key={total.currency} style={{ marginTop: 14 }}>
-      <Text style={{ color: colors.text, fontSize: 16, lineHeight: 24 }}>{formatCost(total.monthly, total.currency)} / month</Text>
-      <Text style={{ color: colors.textSecondary, lineHeight: 22 }}>{formatCost(total.yearly, total.currency)} / year / {total.count} recurring {total.count === 1 ? 'reminder' : 'reminders'}</Text>
-    </View>)}
-    {!totals.length ? <Text style={{ marginTop: 12, color: colors.textSecondary, lineHeight: 22 }}>{data.some(item => item.costMinor != null) ? 'View your one-time costs in the breakdown below.' : 'Add a cost to your reminders to track spending here.'}</Text> : null}
-    <Pressable accessibilityRole="button" onPress={() => router.push('/costs')} style={{ minHeight: 48, justifyContent: 'center', marginTop: 8 }}><Text style={{ color: colors.primary, fontWeight: '500' }}>View cost breakdown</Text></Pressable>
-    <Text style={{ marginTop: 12, color: colors.textSecondary, fontSize: 12, lineHeight: 19 }}>Estimates from active repeat schedules, using a 365-day year. Actual charges may vary. Currencies are kept separate.</Text>
-  </View>;
+function MonthlyAmount({ amount, currency }: { amount: number; currency: string }) {
+  const colors = useTheme();
+  const visible = useEasedNumber(amount);
+  return <Text style={{ marginTop: 7, color: colors.primary, fontWeight: '600', fontVariant: ['tabular-nums'] }}>
+    {`${formatCost(visible, currency)} / mo`}
+  </Text>;
 }

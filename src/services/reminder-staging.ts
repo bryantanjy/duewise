@@ -1,12 +1,18 @@
+import type { CreateItemInput } from './items';
+
+type ReminderDraftContext = Pick<CreateItemInput, 'categoryId' | 'costMinor' | 'costCurrency' | 'repeatType' | 'repeatInterval'>;
+
 export type ReminderStagingInput = {
   itemId: number;
   itemName: string;
   targetDate: string;
   reminderTime?: string;
   reminderDays: number[];
+  draftContext?: ReminderDraftContext;
 };
 
 export type ReminderScheduleInput = {
+  draftContext?: ReminderDraftContext;
   daysBefore: number;
   itemId: number;
   itemName: string;
@@ -52,6 +58,7 @@ export async function stageReminders(
         itemName: input.itemName,
         targetDate: input.targetDate,
         ...(input.reminderTime ? { reminderTime: input.reminderTime } : {}),
+        ...(input.draftContext ? { draftContext: input.draftContext } : {}),
       });
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);

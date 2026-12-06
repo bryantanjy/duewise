@@ -6,7 +6,8 @@ import { isRunningInExpoGo } from 'expo';
 import { Platform } from 'react-native';
 
 import { db } from '@/db';
-import { itemHistory, items, notificationCleanup, reminders } from '@/db/schema';
+import { categories, itemHistory, items, notificationCleanup, reminders } from '@/db/schema';
+import type { ReminderNotificationContext } from '@/utils/reminder-notification-copy';
 import {
   createItemOperations,
   type ItemOperationRepository,
@@ -161,11 +162,23 @@ const repository: ItemOperationRepository = {
   },
 };
 
+function notificationContext(item: {
+  categoryId?: number | null; costMinor?: number | null; costCurrency?: string | null; repeatType: string; repeatInterval?: number;
+}): ReminderNotificationContext {
+  const category = item.categoryId == null ? undefined
+    : db.select({ name: categories.name }).from(categories).where(eq(categories.id, item.categoryId)).get();
+  return { categoryName: category?.name, costMinor: item.costMinor, costCurrency: item.costCurrency,
+    repeatType: item.repeatType, repeatInterval: item.repeatInterval };
+}
+
 const operations = createItemOperations({
   repository,
   schedule: async (input) => {
     const service = await loadNotificationService();
-    return service ? service.deviceNotificationAdapter.schedule(input) : null;
+    if (!service) return null;
+    const { draftContext, ...reminder } = input;
+    const item = draftContext ?? db.select().from(items).where(eq(items.id, input.itemId)).get();
+    return service.deviceNotificationAdapter.schedule({ ...reminder, context: item ? notificationContext(item) : undefined });
   },
   cleanup: async (ids) => {
     await enqueueNotificationCleanup(ids);
@@ -220,6 +233,7 @@ export function repairSyncedAlerts(itemId: number): Promise<number> {
       const id = await service?.deviceNotificationAdapter.schedule({
         itemId, itemName: item.name, targetDate: item.targetDate,
         reminderTime: item.reminderTime, daysBefore: row.daysBefore,
+        context: notificationContext(item),
       });
       if (!id) { missing++; continue; }
       try {
@@ -275,7 +289,8 @@ async function snoozeItemUnlocked(itemId: number, expectedTargetDate: string, re
   const service = await loadNotificationService();
   if (!service) throw new Error('Notifications are unavailable in this environment.');
   const scheduledFor = resolveSnoozeDate(choice, bundle.item.reminderTime);
-  const createdId = await service.scheduleSnoozedReminder({ itemId, itemName: bundle.item.name, targetDate: expectedTargetDate, requestId, scheduledFor });
+  const createdId = await service.scheduleSnoozedReminder({ itemId, itemName: bundle.item.name, targetDate: expectedTargetDate,
+    requestId, scheduledFor, context: notificationContext(bundle.item) });
   try {
     db.insert(reminders).values({ itemId, daysBefore: 0, isSnooze: true, notificationId: createdId }).run();
   } catch (error) {

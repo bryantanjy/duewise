@@ -41,6 +41,9 @@ test('scheduled reminders include native actions, the chosen local time, and occ
   assert.equal(request.content.categoryIdentifier, 'duewise_reminder');
   assert.equal(request.content.data.targetDate, '2099-01-02');
   assert.equal(request.content.data.scheduledFor, request.trigger.date.toISOString());
+  assert.equal(request.content.color, '#5B3FD9');
+  assert.ok(!request.content.body.includes('2099-01-02'));
+  assert.equal(globalThis.__categories[0].actions[0].buttonTitle, 'Snooze 1h');
   assert.deepEqual(globalThis.__categories[0].actions.map((action) => action.identifier), ['duewise_snooze_hour', 'duewise_snooze_tomorrow', 'duewise_complete']);
 });
 
@@ -61,6 +64,14 @@ test('custom snooze schedules the chosen instant without changing occurrence ide
   assert.equal(request.trigger.date.toISOString(), scheduledFor.toISOString());
   assert.equal(request.content.data.targetDate, '2099-01-02');
   assert.equal(request.content.data.scheduledFor, scheduledFor.toISOString());
+  assert.equal(request.content.title, 'Passport (Snoozed)');
+  assert.match(request.content.body, /overdue/);
+});
+
+test('due-day alerts use the saved category, price, and repeat schedule', async () => {
+  await service.scheduleItemReminder({ daysBefore: 0, itemId: 2, itemName: 'Insurance', targetDate: '2099-01-02',
+    context: { categoryName: 'Document', costMinor: 5000, costCurrency: 'MYR', repeatType: 'yearly' } });
+  assert.match(globalThis.__scheduled[0].content.body, /^Document.*MYR\s*50[.,]00.*\(Yearly\)$/);
 });
 
 test('invalid custom snoozes never reach the native scheduler', async () => {

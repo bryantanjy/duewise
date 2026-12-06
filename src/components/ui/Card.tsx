@@ -32,7 +32,7 @@ export default function Card({
 
   const variantStyles: ViewStyle = {
     backgroundColor: variant === 'tinted' ? colors.primarySoft : colors.surface,
-    borderColor: variant === 'glass' ? colors.borderHighlight : colors.border,
+    borderColor: variant === 'glass' ? colors.borderHighlight : colors.cardBorder,
     borderWidth: StyleSheet.hairlineWidth,
     borderRadius: 20,
     shadowColor: colors.shadow,

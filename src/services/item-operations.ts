@@ -1,10 +1,10 @@
 import type { CreateItemInput, CreateItemResult } from './items';
-import type { NotificationAdapter } from './notifications';
 import { nextFutureOccurrence } from '../utils/recurrence';
 import { uniqueNotificationIds } from '../utils/notification-cleanup-model';
 import {
   ReminderStagingError,
   stageReminders,
+  type ReminderSchedule,
   type ReminderStagingInput,
   type StagedReminderResult,
 } from './reminder-staging';
@@ -13,6 +13,9 @@ export type StoredReminder = { daysBefore: number; notificationId: string | null
 export type StoredItemBundle = {
   item: {
     archived: boolean;
+    categoryId?: number | null;
+    costMinor?: number | null;
+    costCurrency?: string | null;
     id: number;
     name: string;
     repeatType: string;
@@ -50,7 +53,7 @@ export type ItemOperationRepository = {
 export type ItemOperationDependencies = {
   cleanup(ids: string[]): Promise<void>;
   repository: ItemOperationRepository;
-  schedule: NotificationAdapter['schedule'];
+  schedule: ReminderSchedule;
 };
 
 export type ItemOperations = {
@@ -160,6 +163,8 @@ export function createItemOperations({
       const oldIds = oldNotificationIds(bundle.reminders);
       const staged = await stageAndCommit({
         itemId, itemName: input.name.trim(), reminderDays: input.reminderDays,
+        draftContext: { categoryId: input.categoryId, costMinor: input.costMinor, costCurrency: input.costCurrency,
+          repeatType: input.repeatType, repeatInterval: input.repeatInterval },
         targetDate: input.targetDate,
         reminderTime: input.reminderTime,
       }, (result) => repository.commitEdit({

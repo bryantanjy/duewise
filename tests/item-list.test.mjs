@@ -25,17 +25,17 @@ test('search normalizes accents and tolerates uncategorized records without note
 });
 
 test('date filters distinguish overdue, today and the inclusive 30-day boundary across years', () => {
-  assert.deepEqual(ids({ status: 'overdue' }), [1]);
-  assert.deepEqual(ids({ status: 'today' }), [5, 2]);
-  assert.deepEqual(ids({ status: 'next30' }), [5, 2, 3]);
-  assert.deepEqual(ids({ status: 'upcoming' }), [5, 2, 3, 4]);
-  assert.deepEqual(ids({ status: 'overdue' }, items, '2027-01-01'), [1, 5, 2]);
+  assert.deepEqual(ids({ status: ['overdue'] }), [1]);
+  assert.deepEqual(ids({ status: ['today'] }), [5, 2]);
+  assert.deepEqual(ids({ status: ['next30'] }), [5, 2, 3]);
+  assert.deepEqual(ids({ status: ['upcoming'] }), [5, 2, 3, 4]);
+  assert.deepEqual(ids({ status: ['overdue'] }, items, '2027-01-01'), [1, 5, 2]);
 });
 
 test('category, priority, repeat, date and search filters compose', () => {
-  assert.deepEqual(ids({ category: 2, repeat: 'repeating', priority: 'normal', status: 'today', query: 'subscription' }), [2]);
-  assert.deepEqual(ids({ category: 2, repeat: 'none' }), []);
-  assert.deepEqual(ids({ priority: 'high', repeat: 'none' }), [1, 5]);
+  assert.deepEqual(ids({ category: [2], repeat: ['repeating'], priority: ['normal'], status: ['today'], query: 'subscription' }), [2]);
+  assert.deepEqual(ids({ category: [2], repeat: ['none'] }), []);
+  assert.deepEqual(ids({ priority: ['high'], repeat: ['none'] }), [1, 5]);
 });
 
 test('date sorting includes reminder time and supports reversing date order', () => {
@@ -54,7 +54,12 @@ test('priority, natural name and newest sorting preserve deterministic ties', ()
 test('filtering never mutates live query results and defaults restore the full list', () => {
   const source = items.map((item) => ({ ...item }));
   const before = JSON.stringify(source);
-  ids({ sort: 'name', priority: 'high' }, source);
+  ids({ sort: 'name', priority: ['high'] }, source);
   assert.equal(JSON.stringify(source), before);
   assert.equal(ids({}, source).length, source.length);
+});
+
+test('multi-select combines alternatives within each group and intersects groups', () => {
+  assert.deepEqual(ids({ category: [1, 2], priority: ['normal', 'high'], status: ['today', 'overdue'], repeat: ['none', 'repeating'] }), [1, 2]);
+  assert.deepEqual(ids({ category: [2], status: ['today', 'upcoming'] }), [2]);
 });

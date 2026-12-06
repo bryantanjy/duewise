@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useState, type ReactNode } from 'react';
 import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useReducedMotion } from '@/hooks/use-reduced-motion';
 import { useTheme } from '@/hooks/use-theme';
 
@@ -38,10 +38,12 @@ export function DialogProvider({ children }: { children: ReactNode }) {
 function Dialog({ content, onClose }: { content: DialogContent; onClose: () => void }) {
   const colors = useTheme();
   const reducedMotion = useReducedMotion();
+  const { bottom } = useSafeAreaInsets();
 
   return (
-    <Modal visible transparent animationType={reducedMotion ? 'none' : 'fade'} onRequestClose={onClose}>
+    <Modal visible transparent statusBarTranslucent navigationBarTranslucent animationType={reducedMotion ? 'none' : 'fade'} onRequestClose={onClose}>
       <SafeAreaView style={{ flex: 1, backgroundColor: 'rgba(11,16,24,0.70)' }}>
+        <View pointerEvents="none" style={{ position: 'absolute', bottom: 0, left: 0, right: 0, height: bottom, backgroundColor: colors.background }} />
         <ScrollView keyboardShouldPersistTaps="handled"
           contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', alignItems: 'center', padding: 24 }}>
           <View accessibilityViewIsModal onAccessibilityEscape={onClose} style={{

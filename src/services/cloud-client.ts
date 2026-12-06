@@ -1,5 +1,5 @@
 import 'react-native-url-polyfill/auto';
-import { createClient, processLock, type SupabaseClient } from '@supabase/supabase-js';
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
 import { cloudCodeError } from '@/utils/cloud-auth-error';
@@ -19,7 +19,7 @@ export async function cloudClient() {
   if (!cloudConfigured) throw new Error('Cloud sync is not configured in this build.');
   if (!boot) boot = (async () => {
     const token = await SecureStore.getItemAsync(TOKEN_KEY);
-    client = createClient(url!, key!, { auth: { persistSession: false, autoRefreshToken: true, detectSessionInUrl: false, lock: processLock }, global: { fetch: cloudFetch } });
+    client = createClient(url!, key!, { auth: { persistSession: false, autoRefreshToken: true, detectSessionInUrl: false }, global: { fetch: cloudFetch } });
     client.auth.onAuthStateChange((_event, session) => {
       // Synchronous secure writes avoid SDK calls or promises inside the auth callback.
       try {
